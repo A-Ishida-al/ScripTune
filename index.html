@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScripTune</title>
+<meta property="og:image" content="thumb.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#23272e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 収録現場の道具。静かで正確、迷わない。
+   IDEA: 縦書きのボイス収録台本そのもの。紙・墨・黒帯の見出し。
+   PICTURE: 編集リストと、書き出しと同じ縦書きページのプレビュー。
+   COLOUR and TYPE: 白い紙と墨色、朱の印をアクセントに。UIはZen Kaku Gothic、台本は明朝。
+   LAYOUT: 上部に操作、左に台本情報とキャラ、右に行の一覧。プレビューはページを縦に並べる。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#dfe2e7,#141518);--panel:light-dark(#ffffff,#1d1f23);--ink:light-dark(#15171b,#ececee);--field:light-dark(#ffffff,#15171a);--fline:light-dark(#aeb3bc,#4a4e56);--side:light-dark(#eceef2,#191b1f);--bar:#23272e;
+--sub:light-dark(#4b5058,#a3a6ad);--line:light-dark(#c3c7cf,#3a3d44);--soft:light-dark(#e7e9ed,#25282d);
+--accent:#c8372d;--accent-ink:#fff;--warn:light-dark(#fff1d6,#3d3017);--warn-ink:light-dark(#7a4b00,#f3c97a);
+--sel:light-dark(#fbe4e1,#3a2422)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+#viewPrev{flex:1;min-height:0;overflow:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{flex:none;position:relative;z-index:20;background:var(--bar);color:#fff;border-bottom:1px solid #000;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 14px;min-height:52px}
+.logo{width:34px;height:34px;border-radius:8px;display:block}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;white-space:nowrap}
+.seal{width:30px;height:30px;border-radius:4px;background:var(--accent);color:#fff;display:grid;place-items:center;font:700 13px "Shippori Mincho",serif;writing-mode:vertical-rl;letter-spacing:-1px}
+.ver{font-size:11px;font-weight:500;color:var(--sub);border:1px solid var(--line);border-radius:99px;padding:0 7px}
+.grp{display:flex;gap:4px;padding-left:8px;border-left:1px solid #4d5460}.btn.ico{font-size:19px;line-height:1;min-width:40px;padding:4px 8px}
+.btn.exp{background:#fff!important;color:#15171b!important;border-color:#fff!important;font-weight:700}
+.menu .xl{background:#217346;color:#fff;font-weight:700;margin-bottom:4px}.menu .xl:hover{background:#1a5c38}.menu .pdf{background:#c8372d;color:#fff;font-weight:700}.menu .pdf:hover{background:#a92c23}.menu .xl small,.menu .pdf small{display:block;font-weight:400;opacity:.85;font-size:12px}
+.tabs{display:flex;gap:4px;background:#363b44;padding:4px;border-radius:8px}
+.top .btn:not(.pri){background:#363b44;border-color:#4d5460;color:#fff}.top .btn:not(.pri):hover{border-color:#8a919c}.top .ver{color:#c9ccd2;border-color:#4d5460}
+.tabs button{border:0;background:none;padding:5px 14px;border-radius:6px;font-weight:500;min-height:32px}
+.tabs button{color:#d5d8dd}.tabs button[aria-selected=true]{background:#fff;color:#15171b;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:5px 11px;min-height:34px;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--sub)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.sm{min-height:30px;padding:3px 9px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);flex:1;min-height:0}
+aside{background:var(--side);border-right:1px solid var(--line);padding:16px;overflow:auto;min-height:0}
+aside h2{font-size:13px;color:var(--ink);font-weight:700;margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+aside h2:first-child{margin-top:0}
+.field{display:grid;grid-template-columns:22px 52px minmax(0,1fr);align-items:center;gap:6px;margin-bottom:6px}
+.showrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;margin:4px 0 2px}.showrow>span{font-size:13px;color:var(--sub);width:52px;margin-left:28px}.showrow label{display:flex;gap:4px;align-items:center}
+.field span{font-size:13px;color:var(--sub)}
+input[type=text],input[type=number],select,textarea{border:1px solid var(--fline);background:var(--field);border-radius:6px;padding:6px 8px;font-size:16px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.hint{font-size:12.5px;color:var(--sub);margin:4px 0 0}
+.chars{display:grid;gap:6px}
+.char{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto auto;gap:5px;align-items:center;padding:3px 5px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.chars{gap:3px!important}.char .swatch{width:22px;height:22px;border-radius:4px}.char input[type=text]{font-size:13px!important;padding:2px 5px!important;height:26px}
+.ccnt{font-size:12px;color:var(--sub);min-width:20px;text-align:right;font-variant-numeric:tabular-nums}.cnum{display:flex;gap:2px;align-items:center;font-size:11.5px;color:var(--sub)}.cnum input{width:14px!important;height:14px!important}
+.cbtn{border:1px solid var(--line);background:var(--panel);border-radius:5px;font-size:11.5px;padding:2px 6px;height:24px}
+.charbtns{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}.charbtns #bAddChar{grid-column:1/-1}
+.swatch{width:34px;height:34px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.swatch.none{background:repeating-linear-gradient(45deg,#fff 0 5px,#e7e7e7 5px 6px)}
+.char .meta{font-size:12px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.char .meta label{display:flex;gap:3px;align-items:center}
+.char input[type=text]{width:100%;font-weight:700;padding:4px 6px}
+.palette{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:grid;grid-template-columns:repeat(4,44px);gap:6px}
+.palette button{width:44px;height:44px;border-radius:7px;border:1px solid var(--line);font-size:10px;color:#444;padding:0}
+.palette .wide{grid-column:span 4;width:auto;height:36px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);background:var(--soft);font-size:13px}
+main{padding:0 12px 60px;overflow:auto;min-height:0}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 8px;margin:8px 0 6px;position:sticky;top:0;z-index:10;box-shadow:0 -8px 0 var(--bg)}
+.toolbar input[type=text],.toolbar select{width:140px;font-size:13px;padding:4px 6px}
+.stat{font-size:13px;color:var(--sub);white-space:nowrap}
+.bulk{display:none;gap:6px;align-items:center;flex-wrap:wrap;background:var(--sel);border-radius:8px;padding:6px 10px;margin-bottom:10px}
+.bulk.on{display:flex}
+.rows{display:grid;gap:3px}
+.row{display:grid;grid-template-columns:var(--cols,20px 14px 48px 74px 104px minmax(110px,.9fr) minmax(220px,2.3fr) 104px 128px);gap:5px;align-items:start;background:var(--panel);border:1px solid var(--line);border-left:5px solid transparent;border-radius:6px;padding:3px 5px}
+.row.note{background:light-dark(#f2f3f5,#1a1c20)}
+.row.section{background:light-dark(#d6dbe3,#2a2e35);border-color:light-dark(#aab1bd,#444)}
+.row.excluded{opacity:.5}
+.row.review,.row.note.review,.row.section.review{background:light-dark(#fff3b8,#3d3415)}.row.review textarea,.row.review input[type=text],.row.review select{background:light-dark(#fffbe6,#2a2617)}
+.row.sel{background:var(--sel)}
+.row.drop{outline:2px dashed var(--accent)}
+.row textarea{width:100%;resize:vertical;min-height:28px;height:28px;font-size:13px;line-height:1.4;padding:3px 6px;overflow:hidden;display:block}
+.row .text{font-family:"Shippori Mincho","Hiragino Mincho ProN",serif;font-size:14px}
+.row select,.row input[type=text]{width:100%;font-size:13px;padding:3px 4px;height:28px}
+.row input[type=checkbox]{width:15px;height:15px;margin:6px 0 0}
+.handle{cursor:grab;color:var(--sub);text-align:center;user-select:none;padding-top:5px;font-size:12px;letter-spacing:-2px}
+.nos{font-size:11px;color:var(--sub);line-height:1.25;padding-top:2px;font-variant-numeric:tabular-nums}
+.nos b{color:var(--ink);font-size:13px}.nos{white-space:nowrap;padding-top:5px!important}
+.acts{display:flex;gap:2px;justify-content:flex-end}
+.acts button{border:1px solid var(--line);background:var(--panel);border-radius:5px;min-width:24px;height:28px;font-size:12px;padding:0 4px}
+.acts button:hover{border-color:var(--sub)}
+.flags{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}.flags:empty{display:none}
+.chip{font-size:11px;border-radius:99px;padding:0 7px;border:1px solid var(--line);background:var(--panel);white-space:nowrap}
+.chip.warn{background:var(--warn);color:var(--warn-ink);border-color:transparent}
+.c-chk{display:flex;flex-direction:column;align-items:center;gap:3px}.warnb{border:0;background:#f2b200;color:#3a2a00;width:18px;height:18px;border-radius:4px;font-size:11px;line-height:18px;padding:0;cursor:pointer}
+.brk{display:flex;gap:3px;align-items:center;font-size:11px!important;cursor:pointer}.brk input{width:14px!important;height:14px!important;margin:0!important}
+.c-sec{grid-column:5/9;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c-sec b{font-size:14px}.c-sec input[type=text]{width:220px!important;font-weight:700}
+.hcol{display:flex;gap:4px;align-items:center;white-space:nowrap}.hcol input{width:14px;height:14px}
+.off-no .row:not(.head) .c-no>*,.off-no .row:not(.head) .c-no{font-size:0}.off-type .row:not(.head) .c-type>*,.off-char .row:not(.head) .c-char>*,.off-dir .row:not(.head) .c-dir>*,.off-text .row:not(.head) .c-text>*,.off-memo .row:not(.head) .c-memo>*{display:none}
+.secf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.secf label{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--sub)}
+.secf input{width:120px;height:28px;font-size:13px;padding:3px 5px}
+.head{font-size:11px;color:var(--sub);background:none;border:0;padding:0 5px 2px;line-height:1.2}
+.empty{padding:40px;text-align:center;color:var(--sub);background:var(--panel);border:1px dashed var(--line);border-radius:12px}
+.preview{padding:18px;display:grid;gap:18px;justify-items:center}
+.pvbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 18px;border-bottom:1px solid var(--line)}
+.page{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);max-width:100%}
+.page canvas{display:block;width:100%;height:auto}
+.fsz{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:13px;color:var(--sub)}.fsz label{display:flex;gap:4px;align-items:center}.fsz select{font-size:13px;padding:3px 4px}
+.pglabel{font-size:12px;color:var(--sub);margin-top:-12px}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,10,12,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+.modal.on{display:flex}
+.dialog{background:var(--panel);border-radius:14px;width:min(860px,100%);padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dialog h3{margin:0 0 4px;font-size:20px}
+.drop-zone{border:2px dashed var(--line);border-radius:12px;padding:28px;text-align:center;margin:12px 0;background:var(--soft)}
+.drop-zone.over{border-color:var(--accent)}
+.opts{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0}
+.opts label{display:flex;gap:6px;align-items:center;font-size:14px}
+.scroll{overflow-x:auto;max-width:100%}
+.maptbl{min-width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+.maptbl th,.maptbl td{border:1px solid var(--line);padding:5px;text-align:left;vertical-align:top}
+.maptbl td{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idbox{background:var(--soft);border-radius:10px;padding:10px 12px;margin:10px 0}.idrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;font-size:14px}.idadd{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}.idadd input[type=text]{width:240px;font-size:14px}
+.report{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.report div{background:var(--soft);border-radius:8px;padding:8px 10px}
+.report b{display:block;font-size:22px}
+.skipped{max-height:180px;overflow:auto;font-size:13px;background:var(--soft);border-radius:8px;padding:8px 10px;margin:6px 0}
+.skipped div{border-bottom:1px solid var(--line);padding:3px 0;display:flex;gap:8px;justify-content:space-between}
+.alert{background:var(--warn);color:var(--warn-ink);border-radius:8px;padding:8px 12px;font-size:14px;margin:8px 0}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#17181b;color:#fff;padding:10px 18px;border-radius:99px;font-size:14px;z-index:90;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.menu{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:5px;display:grid;min-width:210px}
+.menu button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px;font-size:14px}
+.menu button:hover{background:var(--soft)}
+.sample{font-size:12px;color:var(--sub);margin:0 0 8px}
+[hidden]{display:none!important}
+@media(max-width:1180px){.row{grid-template-columns:22px 20px 62px 92px minmax(0,1fr) 128px}.c-sec{grid-column:5/6}.row .c-dir,.row .c-text,.row .c-memo{grid-column:3/-1}.row .c-dir{grid-row:2}.row .c-text{grid-row:3}.row .c-memo{grid-row:4}}
+@media(max-width:860px){body{overflow:auto;height:auto;display:block}.layout{grid-template-columns:1fr}main,aside,#viewPrev{overflow:visible}aside{border-right:0;border-bottom:1px solid var(--line)}.toolbar,.pvbar{position:static}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img class="logo" alt="" src="data:image/png;base64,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">ScripTune<span class="ver">v2.2</span></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabEdit" aria-selected="true">編集</button>
+    <button role="tab" id="tabPrev" aria-selected="false">プレビュー</button>
+  </div>
+  <div class="grow"></div>
+  <div class="grp"><button class="btn" id="bNew">新規</button><button class="btn" id="bImport">シナリオ読み込み</button></div>
+  <div class="grp"><button class="btn" id="bProjOpen">開く</button><button class="btn" id="bProjSave">保存（.json）</button></div>
+  <div class="grp"><button class="btn ico" id="bUndo" title="1つ戻る（⌘Z）" aria-label="1つ戻る">↶</button><button class="btn ico" id="bRedo" title="1つ進む（⇧⌘Z）" aria-label="1つ進む">↷</button><button class="btn" id="bReset" title="シナリオを読み込んだ（開いた）直後の状態に戻します">Reset</button></div>
+  <button class="btn exp" id="bExport">書き出し ▾</button>
+  <input type="file" id="fProj" accept=".json" hidden>
+</header>
+
+<div class="layout" id="viewEdit">
+  <aside>
+    <h2>台本情報（右側の帯）</h2>
+    <div class="field"><input type="checkbox" id="sTitle" title="書き出しに入れる"><span>タイトル</span><input type="text" id="mTitle" placeholder="台本のタイトル"></div>
+    <p class="hint">部・章・話は、一覧の「種別」で「部」「章」「話」を選んだ行で入力します。行ごとの「改頁」で、新しいページにするか、本文中に見出しの列を入れるかを選べます。</p>
+
+    <h2>キャラクター</h2>
+    <div class="chars" id="chars"></div>
+    <div class="charbtns"><button class="btn sm" id="bAddChar">＋ キャラを追加</button><button class="btn sm" id="bResetColor" title="全キャラの色を「色なし」に戻します">色をリセット</button><button class="btn sm" id="bAutoColor" title="全キャラに色を順番に割り当て直します">色を自動で振り直す</button></div>
+    <p class="hint">色見本をクリックで背景色を選択。「番号」を外したキャラはセリフ番号・通し番号を振りません（収録しないキャラ向け）。</p>
+
+    <h2>書き出し設定</h2>
+    <div class="field" style="grid-template-columns:110px minmax(0,1fr)"><span>ページ番号</span><select id="oPg"><option value="slash">1 / 10</option><option value="dash">- 1 -</option><option value="p">P.1</option></select></div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin:6px 0"><input type="checkbox" id="oTint">セリフ欄にもキャラ色を敷く</label>
+    <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin:6px 0;font-weight:700"><input type="checkbox" id="oSum">最終ページにセリフ数集計を入れる</label>
+    <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin:6px 0;font-weight:700"><input type="checkbox" id="oMemo">ファイルIDを台本に表示する</label><p class="hint" style="margin-top:0">全セリフ一括で切り替わります。表示するとセリフ欄の下端に「（1013401n001）」の形で小さく入れます。</p>
+    <p class="hint">文字サイズはプレビュー画面の上部で変更できます。1ページ＝43列（右から左へ）。長いセリフは自動で次の列へ折り返し、ページをまたぐ場合は次ページへ送ります。</p>
+  </aside>
+  <main>
+    <p class="sample" id="sampleNote">サンプル台本を表示中です。「読み込み」からWord・Excel・PDF・テキストを取り込めます。</p>
+    <div class="toolbar">
+      <input type="text" id="qFind" placeholder="検索">
+      <input type="text" id="qRepl" placeholder="置換後">
+      <button class="btn sm" id="bRepl">すべて置換</button>
+      <select id="qChar"><option value="">全キャラ</option></select>
+      <label class="stat"><input type="checkbox" id="qReview"> 要確認のみ</label>
+      <div class="grow"></div>
+      <span class="stat" id="stat"></span>
+      <button class="btn sm" id="bAddLine">＋ セリフ</button>
+      <button class="btn sm" id="bAddNote">＋ ト書き</button>
+      <button class="btn sm" id="bAddSec" title="部・章・話の見出し行を追加（種別で部／章／話を選べます）">＋ 部・章・話</button>
+    </div>
+    <div class="bulk" id="bulk">
+      <b id="bulkN"></b>
+      <select id="bkChar"><option value="">キャラを変更…</option></select>
+      <select id="bkType"><option value="">種別を変更…</option><option value="line">セリフ</option><option value="note">ト書き</option></select>
+      <input type="text" id="bkDir" placeholder="演出を一括入力" style="width:160px">
+      <button class="btn sm" id="bkDirGo">演出に反映</button>
+      <button class="btn sm" id="bkOk">要確認を解除</button>
+      <button class="btn sm" id="bkEx">除外の切替</button>
+      <button class="btn sm" id="bkJoin">結合</button>
+      <button class="btn sm" id="bkDel">削除</button>
+      <button class="btn sm" id="bkClear">選択解除</button>
+    </div>
+    <div class="row head" style="background:none;border:0" id="rowHead"></div>
+    <div class="rows" id="rows"></div>
+  </main>
+</div>
+
+<div id="viewPrev" hidden>
+  <div class="pvbar">
+    <span class="stat" id="pvStat"></span>
+<div class="fsz">文字サイズ<label>セリフ<select id="f_font"><option value="10">10pt</option><option value="11">11pt</option><option value="12">12pt</option><option value="13">13pt</option><option value="14">14pt</option><option value="15">15pt</option><option value="16">16pt</option><option value="17">17pt</option><option value="18">18pt</option><option value="19">19pt</option><option value="20">20pt</option></select></label><label>演出<select id="f_dir"><option value="8">8pt</option><option value="9">9pt</option><option value="10">10pt</option><option value="11">11pt</option><option value="12">12pt</option><option value="13">13pt</option><option value="14">14pt</option><option value="15">15pt</option><option value="16">16pt</option></select></label><label>キャラ名<select id="f_name"><option value="9">9pt</option><option value="10">10pt</option><option value="11">11pt</option><option value="12">12pt</option><option value="13">13pt</option><option value="14">14pt</option><option value="15">15pt</option><option value="16">16pt</option><option value="17">17pt</option><option value="18">18pt</option></select></label><label>番号<select id="f_no"><option value="8">8pt</option><option value="9">9pt</option><option value="10">10pt</option><option value="11">11pt</option><option value="12">12pt</option><option value="13">13pt</option><option value="14">14pt</option><option value="15">15pt</option><option value="16">16pt</option></select></label><label>タイトル<select id="f_title"><option value="16">16pt</option><option value="17">17pt</option><option value="18">18pt</option><option value="19">19pt</option><option value="20">20pt</option><option value="21">21pt</option><option value="22">22pt</option><option value="23">23pt</option><option value="24">24pt</option><option value="25">25pt</option><option value="26">26pt</option><option value="27">27pt</option><option value="28">28pt</option><option value="29">29pt</option><option value="30">30pt</option><option value="31">31pt</option><option value="32">32pt</option><option value="33">33pt</option><option value="34">34pt</option><option value="35">35pt</option><option value="36">36pt</option><option value="37">37pt</option><option value="38">38pt</option><option value="39">39pt</option><option value="40">40pt</option></select></label><label>部・章・話<select id="f_head"><option value="10">10pt</option><option value="11">11pt</option><option value="12">12pt</option><option value="13">13pt</option><option value="14">14pt</option><option value="15">15pt</option><option value="16">16pt</option><option value="17">17pt</option><option value="18">18pt</option><option value="19">19pt</option><option value="20">20pt</option><option value="21">21pt</option><option value="22">22pt</option><option value="23">23pt</option><option value="24">24pt</option></select></label></div>
+    <label class="stat" style="font-weight:700;color:var(--ink)"><input type="checkbox" id="pMemo"> ファイルIDを表示</label>
+    <label class="stat">表示幅 <select id="pvZoom"><option value="fit" selected>1ページ全体</option><option value="1">画面幅</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
+    <div class="grow"></div>
+    <span class="stat" id="pvWarn"></span>
+  </div>
+  <div class="preview" id="pages"></div>
+</div>
+
+<div class="modal" id="mImport" role="dialog" aria-modal="true">
+  <div class="dialog">
+    <h3>台本を読み込む</h3>
+    <div class="hint">Word（.docx）・Excel（.xlsx／.csv）・PDF・テキスト（.txt）に対応。テキストを貼り付けても取り込めます。</div>
+    <div class="drop-zone" id="dz">
+      ファイルをここにドロップ　または　<button class="btn sm" id="bPick">ファイルを選ぶ</button>
+      <input type="file" id="fIn" accept=".docx,.xlsx,.xlsm,.csv,.pdf,.txt" hidden>
+      <div style="margin-top:10px"><textarea id="pasteIn" rows="3" style="width:100%" placeholder="またはここに台本テキストを貼り付け"></textarea>
+      <button class="btn sm" id="bPaste" style="margin-top:6px">貼り付けたテキストを解析</button></div>
+    </div>
+    <div class="opts">
+      <label><input type="radio" name="imode" value="replace" checked> 今の台本と置き換える</label>
+      <label><input type="radio" name="imode" value="append"> 末尾に追加する</label>
+      <label><input type="checkbox" id="iKeep"> 原稿の改行を保持する</label>
+      <label><input type="checkbox" id="iAuto" checked> 新しいキャラに色を自動で割り当てる</label>
+      <label><input type="checkbox" id="iSec" checked> 「／／第○話」などは部・章・話の見出し（改ページ）にする</label>
+    </div>
+    <div id="iResult"></div>
+    <div class="foot"><button class="btn" id="bICancel">閉じる</button><button class="btn pri" id="bIGo" disabled>この内容で取り込む</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* ============ 定数・ユーティリティ ============ */
+const PASTEL=[
+ ['さくら','#F9D3D7'],['もも','#F7C6DA'],['ピーチ','#FFD9BF'],['レモン','#FFF1A8'],
+ ['ライム','#E1F0C4'],['ミント','#CDEFD8'],['ソーダ','#C9EBF2'],['スカイ','#CADDF8'],
+ ['ラベンダー','#DED3F4'],['ライラック','#EECDEE'],['ベージュ','#EEE3D1'],['グレー','#E4E6EA']];
+const AUTO=[0,6,3,5,8,2,7,4,9,1,10,11];
+const COLS=43,W=29,S=10;
+const RH=[12,12,12,12]; for(let i=5;i<=41;i++)RH.push(28); RH.push(22);
+const RT=[0]; for(const h of RH)RT.push(RT[RT.length-1]+h); // RT[r-1]=row r top
+const ry=r=>RT[r-1], rb=r=>RT[r];
+const CW=[]; for(let i=0;i<50;i++)CW.push(i===44?S:W);
+const CX=[0]; for(const w of CW)CX.push(CX[CX.length-1]+w);
+const PAGE_W=CX[50], PAGE_H=RT[42];
+const LINE_PAD=10;
+const IDM='\u0001'; // セリフとファイルIDの区切り（IDは行末＝列の下端に描く）
+const idFs=fs=>Math.max(9,Math.round(fs*.8));
+const FDEF={font:14,dir:11,name:13,no:12,title:32,head:18};
+const fz=k=>+(S0.opt[k]||FDEF[k]);
+const ADV=1.1; // 縦書き1文字の送り（Excelの縦書きに合わせて少し広め）
+const LINE='#9a9a9a',M=12;
+const CANVAS_W=PAGE_W+M*2,CANVAS_H=PAGE_H+M*2;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const toast=(m,ms=2600)=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),ms)};
+const loadScript=u=>new Promise((ok,ng)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>ng(new Error('読み込み失敗: '+u));document.head.appendChild(s)});
+const LIB={
+ exceljs:'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',
+ jszip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+ jspdf:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+ pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+ pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'};
+
+/* ============ 状態 ============ */
+const blank=()=>({meta:{title:'',bu:'',sho:'',wa:'',show:{title:true,bu:true,sho:true,wa:true}},
+ chars:[],entries:[],opt:{font:14,dir:11,name:13,no:12,title:32,head:18,pg:'slash',tint:false,memo:false,summary:true,cols:{no:true,type:true,char:true,dir:true,text:true,memo:true}},sample:false});
+let S0=blank();
+function sample(){
+ const s=blank(); s.sample=true;
+ s.meta={title:'聖夜のプレゼント大作戦',bu:'第一部',sho:'第一章',wa:'第一話',show:{title:true,bu:true,sho:true,wa:true}};
+ const c=(n,col,num=true)=>{const o={id:uid(),name:n,color:col,num};s.chars.push(o);return o.id};
+ const santa=c('サンタ','#F9D3D7'),tona=c('トナカイ','#CADDF8'),girl=c('女の子','',false);
+ const L=(ch,dir,t,memo='')=>s.entries.push({id:uid(),type:'line',char:ch,dir,text:t,memo,ex:false,rv:false});
+ const N=t=>s.entries.push({id:uid(),type:'note',char:'',dir:'',text:t,memo:'',ex:false,rv:false});
+ N('十二月二十四日、深夜。雪の積もる屋根の上。');
+ L(santa,'待機／わくわくを抑えきれない','「さあて、今年もいよいよ本番じゃ！　準備はいいか、トナカイ？」','santa_001');
+ L(tona,'あきれ気味／でも付き合いはいい','「準備も何も……ソリの鈴、また片方なくしてますよ」','tona_001');
+ L(santa,'焦り／ごまかし笑い','「ほっほっほ！　鈴なんぞなくとも、心で鳴らせばよいのじゃ！」','santa_002');
+ N('トナカイ、ため息をつきながら空を見上げる。');
+ L(girl,'窓越し／小声','「……サンタさん、ほんとに来るかなあ」');
+ L(tona,'攻撃／ソリ発進の掛け声','「しっかりつかまっててくださいね！　——行きますよ！」','tona_002');
+ L(santa,'愛情度100％／主人公に心からの感謝','「今年もよい子でいてくれて、ありがとうのう。メリークリスマスじゃ」','santa_003');
+ return s;
+}
+
+let hist=[],fut=[];
+function snap(){hist.push(JSON.stringify(S0));if(hist.length>80)hist.shift();fut=[]}
+function undo(){if(!hist.length)return toast('これ以上戻せません');fut.push(JSON.stringify(S0));S0=JSON.parse(hist.pop());renderAll();save()}
+function redo(){if(!fut.length)return;hist.push(JSON.stringify(S0));S0=JSON.parse(fut.pop());renderAll();save()}
+const KEY='al-script-maker-v1';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S0))}catch(e){}}
+function setBase(){try{localStorage.setItem(KEY+'-base',JSON.stringify(S0))}catch(e){}}
+function getBase(){try{const v=localStorage.getItem(KEY+'-base');return v?JSON.parse(v):null}catch(e){return null}}
+function migrate(o){ // 旧形式（区切り行に部章話をまとめて持つ／左上の部章話）→ 見出し行（部・章・話）へ
+ const m=o.meta||{},out=[];
+ for(const e of o.entries||[]){
+  if(e.type==='section'&&!e.lv){const sc=e.sec||{};let any=false;
+   for(const k of ['bu','sho','wa'])if(sc[k]){any=true;out.push({...e,id:uid(),lv:k,text:sc[k]})}
+   if(!any)out.push({...e,lv:'wa',text:''})}
+  else out.push(e)}
+ const pre=[];for(const k of ['bu','sho','wa']){if(m[k]&&!out.some(e=>e.type==='section'&&e.lv===k&&e.text===m[k]))pre.push({id:uid(),type:'section',lv:k,text:m[k],char:'',dir:'',memo:'',ex:false,rv:false});m[k]=''}
+ for(const e of out)if(e.type==='section')delete e.sec;
+ o.entries=pre.concat(out);if(o.meta&&o.meta.show)Object.assign(o.meta.show,{bu:true,sho:true,wa:true});o.opt=Object.assign({},blank().opt,o.opt||{});return o}
+function load(){try{const v=localStorage.getItem(KEY);if(v){const o=JSON.parse(v);if(o&&o.entries)return migrate(Object.assign(blank(),o))}}catch(e){}return migrate(sample())}
+
+const charById=id=>S0.chars.find(c=>c.id===id);
+function charByName(n,auto=true){
+ let c=S0.chars.find(x=>x.name===n);
+ if(!c){const used=new Set(S0.chars.map(x=>x.color));const free=AUTO.map(i=>PASTEL[i]).find(p=>!used.has(p[1]));
+  c={id:uid(),name:n,color:auto?(free?free[1]:PASTEL[S0.chars.length%PASTEL.length][1]):'',num:true};S0.chars.push(c)}
+ return c;
+}
+
+/* ============ 番号計算 ============ */
+function numbers(){
+ const per={},res={};let all=0;
+ for(const e of S0.entries){
+  if(e.type!=='line'||e.ex)continue;
+  const c=charById(e.char); if(!c||!c.num)continue;
+  per[c.id]=(per[c.id]||0)+1; all++; res[e.id]={c:per[c.id],a:all};
+ }
+ return res;
+}
+
+/* ============ 編集画面 ============ */
+const sel=new Set();
+let filt={q:'',ch:'',rv:false};
+const COLDEF=[['no','番号','48px'],['type','種別','74px'],['char','キャラクター','104px'],['dir','演出','minmax(110px,.9fr)'],['text','セリフ／ト書き','minmax(220px,2.3fr)'],['memo','メモ・ID','104px']];
+const colOn=k=>{const c=S0.opt.cols||{};return c[k]!==false};
+const LV={bu:'部',sho:'章',wa:'話'};
+function applyCols(){
+ const t='20px 14px '+COLDEF.map(([k,,w])=>colOn(k)?w:'26px').join(' ')+' 128px';
+ $('viewEdit').style.setProperty('--cols',t);
+ for(const [k] of COLDEF)$('viewEdit').classList.toggle('off-'+k,!colOn(k));
+ $('rowHead').innerHTML='<span></span><span></span>'+COLDEF.map(([k,l])=>`<label class="hcol c-${k}" title="${l}を${colOn(k)?'隠す':'表示する'}"><input type="checkbox" data-col="${k}" ${colOn(k)?'checked':''}>${colOn(k)?l:''}</label>`).join('')+'<span></span>';
+}
+function charOptions(cur,blankLabel='（なし）'){
+ return `<option value="">${blankLabel}</option>`+S0.chars.map(c=>`<option value="${c.id}"${c.id===cur?' selected':''}>${esc(c.name)}</option>`).join('');
+}
+function rowHTML(e,nums){
+ const c=charById(e.char), col=c&&c.color?c.color:'transparent';
+ const cls=['row',e.type==='note'?'note':'',e.type==='section'?'section':'',e.ex?'excluded':'',e.rv?'review':'',sel.has(e.id)?'sel':''].join(' ');
+ const n=nums[e.id];
+ const head=`<div class="c-chk"><input type="checkbox" data-k="sel" ${sel.has(e.id)?'checked':''} aria-label="選択">${e.rv?'<button class="warnb" data-a="okrv" title="要確認：自動判定に自信がない行です。確認したらクリックで解除">⚠</button>':''}</div><div class="handle" draggable="true" title="ドラッグで並べ替え">⋮⋮</div>`;
+ const tv=e.type==='section'?(e.lv||'wa'):e.type;
+ const type=`<select data-k="type">${[['line','セリフ'],['note','ト書き'],['bu','部'],['sho','章'],['wa','話']].map(([v,l])=>`<option value="${v}"${tv===v?' selected':''}>${l}</option>`).join('')}</select>`;
+ const flags=`<div class="flags">${e.ex?'<span class="chip">除外</span>':''}</div>`;
+ const acts=`<div class="acts"><button data-a="up" title="上へ">↑</button><button data-a="down" title="下へ">↓</button><button data-a="menu" title="入れ替え・分割など">⇄</button><button data-a="ins" title="下に行を追加">＋</button><button data-a="del" title="削除">×</button></div>`;
+ if(e.type==='section'){
+  const lv=LV[e.lv||'wa'];
+  const brk=e.brk!==false;
+  return `<div class="${cls}" data-id="${e.id}">${head}<label class="nos c-no brk" title="ここで改ページするか"><input type="checkbox" data-k="brk" ${brk?'checked':''}>改頁</label><div class="c-type">${type}${flags}</div>
+  <div class="c-sec"><b>${lv}</b><input type="text" data-k="text" value="${esc(e.text)}" placeholder="例：第二${lv}"><span class="hint">${brk?`ここから新しいページ。右側の帯の「${lv}」がこの名前に切り替わります`:`改ページせず、本文中に見出しの列を入れます。右側の帯は次のページから切り替わります`}</span></div>${acts}</div>`;
+ }
+ return `<div class="${cls}" data-id="${e.id}" style="border-left-color:${e.type==='line'?col:'transparent'}">${head}
+ <div class="nos c-no" title="キャラ番号／通し番号">${n?`<b>${n.c}</b> <span>/${n.a}</span>`:'—'}</div>
+ <div class="c-type">${type}${flags}</div>
+ <div class="c-char">${e.type==='line'?`<select data-k="char">${charOptions(e.char,'（未設定）')}</select>`:'<span class="hint">ト書き</span>'}</div>
+ <div class="c-dir"><textarea data-k="dir" rows="1" placeholder="${e.type==='line'?'演出':''}">${esc(e.dir)}</textarea></div>
+ <div class="c-text"><textarea class="text" data-k="text" rows="1">${esc(e.text)}</textarea></div>
+ <div class="c-memo"><input type="text" data-k="memo" value="${esc(e.memo)}" placeholder="ファイルID等"></div>
+ ${acts}</div>`;
+}
+function visible(e){
+ if(filt.rv&&!e.rv)return false;
+ if(filt.ch&&e.char!==filt.ch)return false;
+ if(filt.q){const q=filt.q;if(!((e.text||'').includes(q)||(e.dir||'').includes(q)||(e.memo||'').includes(q)))return false}
+ return true;
+}
+function renderRows(){
+ const nums=numbers();
+ const list=S0.entries.filter(visible);
+ $('rows').innerHTML=list.length?list.map(e=>rowHTML(e,nums)).join(''):`<div class="empty">${S0.entries.length?'条件に合う行がありません':'まだ行がありません。「読み込み」または「＋ セリフ」から始めましょう。'}</div>`;
+ const rv=S0.entries.filter(e=>e.rv).length, ln=S0.entries.filter(e=>e.type==='line'&&!e.ex).length;
+ $('stat').textContent=`セリフ ${ln}・全 ${S0.entries.length}行${rv?`・要確認 ${rv}`:''}`;
+ $('sampleNote').hidden=!S0.sample;
+ renderBulk();
+ requestAnimationFrame(()=>document.querySelectorAll('#rows textarea').forEach(fit));
+}
+function fit(t){t.style.height='auto';t.style.height=Math.max(28,t.scrollHeight+2)+'px'}
+function renderChars(){
+ const cnt={};for(const e of S0.entries)if(e.type==='line'&&!e.ex)cnt[e.char]=(cnt[e.char]||0)+1;
+ $('chars').innerHTML=S0.chars.map(c=>`<div class="char" data-cid="${c.id}">
+  <button class="swatch${c.color?'':' none'}" data-a="color" style="${c.color?`background:${c.color}`:''}" aria-label="${esc(c.name)}の色"></button>
+  <input type="text" data-k="cname" value="${esc(c.name)}"><span class="ccnt" title="セリフ数">${cnt[c.id]||0}</span><label class="cnum" title="セリフ番号を振る"><input type="checkbox" data-k="cnum" ${c.num?'checked':''}>番号</label>
+  <button class="cbtn" data-a="cdel" title="${cnt[c.id]?'他のキャラへ統合':'削除'}">${cnt[c.id]?'統合':'削除'}</button></div>`).join('')||'<p class="hint">キャラクターはまだいません。</p>';
+ const opts=charOptions(filt.ch,'全キャラ');$('qChar').innerHTML=opts;
+ $('bkChar').innerHTML='<option value="">キャラを変更…</option>'+S0.chars.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+}
+function renderMeta(){
+ const m=S0.meta;
+ $('mTitle').value=m.title||'';
+ $('sTitle').checked=!!m.show.title;
+ for(const k of Object.keys(FDEF)){const el=$('f_'+k);if(el)el.value=String(fz(k))}$('oPg').value=S0.opt.pg;$('oTint').checked=!!S0.opt.tint;$('oMemo').checked=!!S0.opt.memo;$('oSum').checked=S0.opt.summary!==false;$('pMemo').checked=!!S0.opt.memo;
+}
+function renderBulk(){$('bulk').classList.toggle('on',sel.size>0);$('bulkN').textContent=`${sel.size}行を選択中`}
+function renderAll(){applyCols();renderMeta();renderChars();renderRows();if(!$('viewPrev').hidden)renderPreview()}
+
+/* 入力 */
+const entry=id=>S0.entries.find(e=>e.id===id);
+let typingSnap=false;
+$('rows').addEventListener('focusin',e=>{if(e.target.matches('textarea,input[type=text]')){typingSnap=false}});
+$('rows').addEventListener('input',ev=>{
+ const t=ev.target,row=t.closest('.row');if(!row)return;const e=entry(row.dataset.id);if(!e)return;const k=t.dataset.k;
+ if(!typingSnap){snap();typingSnap=true}
+ if(k==='dir'||k==='text'||k==='memo'){e[k]=t.value;if(t.tagName==='TEXTAREA')fit(t)}
+ S0.sample=false;save();
+});
+$('rows').addEventListener('change',ev=>{
+ const t=ev.target,row=t.closest('.row');if(!row)return;const e=entry(row.dataset.id);if(!e)return;const k=t.dataset.k;
+ if(k==='sel'){t.checked?sel.add(e.id):sel.delete(e.id);row.classList.toggle('sel',t.checked);renderBulk();return}
+ if(k==='type'){snap();const v=t.value;if(LV[v]){e.type='section';e.lv=v}else{e.type=v}save();renderRows();renderChars();return}
+ if(k==='brk'){snap();e.brk=t.checked;save();renderRows();return}
+ if(k==='char'){snap();e.char=t.value;e.rv=false;save();renderRows();renderChars();return}
+ typingSnap=false;
+});
+$('rows').addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-a]');if(!b)return;const row=b.closest('.row');const e=entry(row.dataset.id);const i=S0.entries.indexOf(e);const a=b.dataset.a;
+ if(a==='up'&&i>0){snap();[S0.entries[i-1],S0.entries[i]]=[S0.entries[i],S0.entries[i-1]]}
+ else if(a==='down'&&i<S0.entries.length-1){snap();[S0.entries[i+1],S0.entries[i]]=[S0.entries[i],S0.entries[i+1]]}
+ else if(a==='del'){snap();S0.entries.splice(i,1);sel.delete(e.id)}
+ else if(a==='ins'){snap();S0.entries.splice(i+1,0,{id:uid(),type:e.type==='section'?'line':e.type,char:e.type==='line'?e.char:'',dir:'',text:'',memo:'',ex:false,rv:false})}
+ else if(a==='okrv'){snap();e.rv=false}
+ else if(a==='menu'){return openMenu(b,e)}
+ else return;
+ save();renderRows();renderChars();
+});
+/* 入れ替えメニュー */
+let caret={};
+$('rows').addEventListener('focusout',ev=>{const t=ev.target;if(t.dataset&&t.dataset.k==='text'){caret={id:t.closest('.row').dataset.id,pos:t.selectionStart}}});
+function closeMenu(){document.querySelectorAll('.menu,.palette').forEach(m=>m.remove())}
+function place(el,anchor){document.body.appendChild(el);const r=anchor.getBoundingClientRect();const w=el.offsetWidth,h=el.offsetHeight;
+ el.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';el.style.top=(r.bottom+h+8>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px'}
+function openMenu(anchor,e){
+ closeMenu();const m=document.createElement('div');m.className='menu';
+ const i=S0.entries.indexOf(e);
+ const items=[
+  ['swapdir','演出 ⇄ セリフ本文を入れ替え',e.type!=='section'],
+  ['tonote',e.type==='line'?'ト書きに変更':'セリフに変更',e.type!=='section'],
+  ['swapnext','次の行と順番を入れ替え',i<S0.entries.length-1],
+  ['joinnext','次の行と結合（本文をつなげる）',i<S0.entries.length-1&&e.type!=='section'],
+  ['split','カーソル位置で2行に分割',e.type!=='section'],
+  ['ex',e.ex?'除外を解除':'書き出しから除外（収録なし）',e.type!=='section'],
+  ['dup','この行を複製',true]];
+ m.innerHTML=items.filter(x=>x[2]).map(x=>`<button data-m="${x[0]}">${x[1]}</button>`).join('');
+ m.addEventListener('click',ev=>{const k=ev.target.dataset.m;if(!k)return;snap();
+  if(k==='swapdir'){[e.dir,e.text]=[e.text,e.dir]}
+  else if(k==='tonote'){e.type=e.type==='line'?'note':'line'}
+  else if(k==='swapnext'){[S0.entries[i+1],S0.entries[i]]=[S0.entries[i],S0.entries[i+1]]}
+  else if(k==='joinnext'){const n=S0.entries[i+1];e.text=(e.text||'')+(n.text||'');if(n.dir&&!e.dir)e.dir=n.dir;if(n.memo)e.memo=[e.memo,n.memo].filter(Boolean).join(' ');S0.entries.splice(i+1,1)}
+  else if(k==='split'){const pos=caret.id===e.id?caret.pos:Math.floor((e.text||'').length/2);const a=e.text.slice(0,pos),b=e.text.slice(pos);e.text=a;S0.entries.splice(i+1,0,{...e,id:uid(),text:b.replace(/^\n/,''),memo:''})}
+  else if(k==='ex'){e.ex=!e.ex}
+  else if(k==='dup'){S0.entries.splice(i+1,0,{...JSON.parse(JSON.stringify(e)),id:uid()})}
+  closeMenu();save();renderRows();renderChars()});
+ place(m,anchor);
+}
+document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('.menu,.palette,[data-a=menu],[data-a=color],#bExport'))closeMenu()});
+/* ドラッグ並べ替え */
+let dragId=null;
+$('rows').addEventListener('dragstart',ev=>{const r=ev.target.closest('.row');if(!r)return;dragId=r.dataset.id;ev.dataTransfer.effectAllowed='move';try{ev.dataTransfer.setData('text/plain',dragId)}catch(e){}});
+$('rows').addEventListener('dragover',ev=>{const r=ev.target.closest('.row');if(!r||!dragId)return;ev.preventDefault();document.querySelectorAll('.row.drop').forEach(x=>x.classList.remove('drop'));r.classList.add('drop')});
+$('rows').addEventListener('drop',ev=>{const r=ev.target.closest('.row');if(!r||!dragId)return;ev.preventDefault();
+ const from=S0.entries.findIndex(e=>e.id===dragId);const moving=sel.has(dragId)?S0.entries.filter(e=>sel.has(e.id)):[S0.entries[from]];
+ if(moving.some(m=>m.id===r.dataset.id)){dragId=null;return renderRows()}
+ snap();S0.entries=S0.entries.filter(e=>!moving.includes(e));let to=S0.entries.findIndex(e=>e.id===r.dataset.id);
+ const rect=r.getBoundingClientRect();if(ev.clientY>rect.top+rect.height/2)to++;S0.entries.splice(to,0,...moving);dragId=null;save();renderRows()});
+$('rows').addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.row.drop').forEach(x=>x.classList.remove('drop'))});
+
+/* 一括操作 */
+const selected=()=>S0.entries.filter(e=>sel.has(e.id));
+$('bkChar').onchange=ev=>{if(!ev.target.value)return;snap();for(const e of selected()){if(e.type!=='section'){e.char=ev.target.value;e.type='line';e.rv=false}}save();renderRows();renderChars()};
+$('bkType').onchange=ev=>{if(!ev.target.value)return;snap();for(const e of selected())if(e.type!=='section')e.type=ev.target.value;save();renderRows()};
+$('bkDirGo').onclick=()=>{snap();for(const e of selected())if(e.type==='line')e.dir=$('bkDir').value;save();renderRows()};
+$('bkOk').onclick=()=>{snap();for(const e of selected())e.rv=false;save();renderRows()};
+$('bkEx').onclick=()=>{snap();for(const e of selected())e.ex=!e.ex;save();renderRows();renderChars()};
+$('bkJoin').onclick=()=>{const s=selected().filter(e=>e.type!=='section');if(s.length<2)return toast('2行以上を選んでください');snap();const f=s[0];
+ f.text=s.map(e=>e.text).join('');f.memo=s.map(e=>e.memo).filter(Boolean).join(' ');S0.entries=S0.entries.filter(e=>e===f||!s.includes(e));sel.clear();save();renderRows()};
+$('bkDel').onclick=()=>{snap();S0.entries=S0.entries.filter(e=>!sel.has(e.id));sel.clear();save();renderRows();renderChars()};
+$('bkClear').onclick=()=>{sel.clear();renderRows()};
+
+/* 追加 */
+function addEntry(type){snap();const last=[...S0.entries].reverse().find(e=>e.type==='line');
+ const e={id:uid(),type,char:type==='line'&&last?last.char:'',dir:'',text:'',memo:'',ex:false,rv:false};if(type==='section')e.lv='wa';
+ S0.entries.push(e);S0.sample=false;save();filt={q:'',ch:'',rv:false};$('qFind').value='';$('qReview').checked=false;renderRows();renderChars();
+ const r=document.querySelector(`.row[data-id="${e.id}"]`);if(r){r.scrollIntoView({block:'center'});const t=r.querySelector('textarea,input[type=text]');t&&t.focus()}}
+$('bAddLine').onclick=()=>addEntry('line');$('bAddNote').onclick=()=>addEntry('note');$('bAddSec').onclick=()=>addEntry('section');
+
+/* 検索・置換・絞り込み */
+$('rowHead').addEventListener('change',ev=>{const k=ev.target.dataset.col;if(!k)return;S0.opt.cols=Object.assign({},S0.opt.cols,{[k]:ev.target.checked});save();applyCols()});
+$('qFind').oninput=ev=>{filt.q=ev.target.value;renderRows()};
+$('qChar').onchange=ev=>{filt.ch=ev.target.value;renderRows()};
+$('qReview').onchange=ev=>{filt.rv=ev.target.checked;renderRows()};
+$('bRepl').onclick=()=>{const q=$('qFind').value,r=$('qRepl').value;if(!q)return toast('検索語を入れてください');snap();let n=0;
+ for(const e of S0.entries){for(const k of ['text','dir','memo']){if(e[k]&&e[k].includes(q)){n+=e[k].split(q).length-1;e[k]=e[k].split(q).join(r)}}}
+ save();filt.q=r;$('qFind').value=r;renderRows();toast(`${n}か所を置換しました`)};
+
+/* 台本情報・設定 */
+$('mTitle').addEventListener('change',ev=>{snap();S0.meta.title=ev.target.value;save()});
+$('sTitle').addEventListener('change',ev=>{snap();S0.meta.show.title=ev.target.checked;save()});
+for(const k of Object.keys(FDEF)){$('f_'+k).onchange=ev=>{snap();S0.opt[k]=+ev.target.value;save();renderPreview()}}
+$('oPg').onchange=ev=>{snap();S0.opt.pg=ev.target.value;save()};
+$('oSum').onchange=ev=>{snap();S0.opt.summary=ev.target.checked;save()};
+$('oTint').onchange=ev=>{snap();S0.opt.tint=ev.target.checked;save()};
+for(const id of ['oMemo','pMemo'])$(id).onchange=ev=>{snap();S0.opt.memo=ev.target.checked;$('oMemo').checked=$('pMemo').checked=S0.opt.memo;save();if(!$('viewPrev').hidden)renderPreview()};
+
+/* キャラ */
+$('chars').addEventListener('change',ev=>{const box=ev.target.closest('.char');if(!box)return;const c=charById(box.dataset.cid);
+ if(ev.target.dataset.k==='cname'){const v=ev.target.value.trim();if(!v)return renderChars();snap();c.name=v}
+ if(ev.target.dataset.k==='cnum'){snap();c.num=ev.target.checked}
+ save();renderChars();renderRows()});
+$('chars').addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const box=b.closest('.char');const c=charById(box.dataset.cid);
+ if(b.dataset.a==='color')openPalette(b,c);
+ if(b.dataset.a==='cdel'){const used=S0.entries.some(e=>e.char===c.id);
+  if(!used){snap();S0.chars=S0.chars.filter(x=>x!==c);save();renderChars();return}
+  closeMenu();const m=document.createElement('div');m.className='menu';
+  m.innerHTML=`<div class="hint" style="padding:6px 10px">「${esc(c.name)}」のセリフを統合する先</div>`+S0.chars.filter(x=>x!==c).map(x=>`<button data-to="${x.id}">${esc(x.name)}</button>`).join('');
+  m.onclick=e2=>{const to=e2.target.dataset.to;if(!to)return;snap();for(const e of S0.entries)if(e.char===c.id)e.char=to;S0.chars=S0.chars.filter(x=>x!==c);closeMenu();save();renderChars();renderRows()};
+  place(m,b)}});
+function openPalette(anchor,c){closeMenu();const p=document.createElement('div');p.className='palette';
+ p.innerHTML=PASTEL.map(([n,v])=>`<button data-c="${v}" style="background:${v}" title="${n}">${n}</button>`).join('')+
+ `<button class="wide" data-c="">色なし</button><label class="wide">カスタム <input type="color" id="cc" value="${c.color||'#ffffff'}"></label>`;
+ p.addEventListener('click',ev=>{const v=ev.target.dataset.c;if(v===undefined)return;snap();c.color=v;closeMenu();save();renderChars();renderRows()});
+ p.querySelector('#cc').addEventListener('change',ev=>{snap();c.color=ev.target.value;closeMenu();save();renderChars();renderRows()});
+ place(p,anchor)}
+$('bResetColor').onclick=()=>{if(!S0.chars.some(c=>c.color))return toast('色の付いたキャラはありません');snap();for(const c of S0.chars)c.color='';save();renderChars();renderRows();toast('全キャラの色をリセットしました（↶で復帰できます）')};
+$('bAutoColor').onclick=()=>{snap();S0.chars.forEach((c,i)=>{c.color=PASTEL[AUTO[i%AUTO.length]][1]});save();renderChars();renderRows();toast('色を振り直しました')};
+$('bAddChar').onclick=()=>{snap();let n=1;while(S0.chars.some(c=>c.name==='キャラ'+n))n++;charByName('キャラ'+n);save();renderChars();renderRows()};
+
+/* ============ レイアウト（ページ割り） ============ */
+const OPEN='、。，．,.」』）)］】〉》！？!?ー…‥・：；ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ～〜';
+function chunk(text,cap){
+ const out=[];
+ for(const seg of String(text||'').replace(/\r/g,'').split('\n')){
+  const a=[...seg];if(!a.length){out.push('');continue}
+  let i=0;while(i<a.length){let j=Math.min(a.length,i+cap);
+   while(j<a.length&&OPEN.includes(a[j])&&j-i<cap+2)j++;   // 行頭禁則：ぶら下げ
+   out.push(a.slice(i,j).join(''));i=j}
+ }
+ while(out.length>1&&out[out.length-1]==='')out.pop();
+ return out.length?out:[''];
+}
+function caps(){const fs=fz('font'),dfs=fz('dir');const lineH=rb(40)-ry(13);const dcpl=Math.max(1,Math.floor((rb(7)-ry(3)-8)/(dfs*ADV)));const dlpc=Math.max(1,Math.floor((W-4)/(dfs*1.45)));return {fs,line:Math.floor((lineH-LINE_PAD*2)/(fs*ADV)),dfs,dcpl,dlpc}}
+function paginate(){
+ const cp=caps(),nums=numbers();
+ let head={bu:'',sho:'',wa:''};
+ const pages=[];let page=null;
+ const newPage=()=>{page={head:{...head},groups:[],used:0};pages.push(page)};
+ newPage();
+ for(const e of S0.entries){
+  if(e.ex)continue;
+  if(e.type==='section'){
+   const name=(e.text||'').trim();
+   if(e.brk===false&&page.groups.some(g=>g.type==='line')){ // 改ページなし：本文中に見出し列。帯は次ページから
+    if(page.used>=COLS)newPage();
+    if(name)head[e.lv||'wa']=name;
+    if(name){page.groups.push({e,type:'head',text:name,lines:[],start:page.used,cols:1,n:null});page.used++}
+    continue}
+   if(page.groups.some(g=>g.type==='line'))newPage(); // ト書きだけのページなら改ページせず見出しだけ切替
+   if(name)head[e.lv||'wa']=name;
+   page.head={...head};continue}
+  const isNote=e.type==='note';
+  let text=e.text||'';
+  const lines=chunk(text,isNote?cp.line-2:cp.line);
+  if(!isNote&&S0.opt.memo&&e.memo&&e.memo.trim()){ // ファイルIDは行末（最後の列の」の後）へ。入らなければ次の列
+   const idt='（'+e.memo.trim()+'）',ifs=idFs(cp.fs),avail=rb(40)-ry(13)-LINE_PAD*2;
+   const last=lines[lines.length-1]||'';const need=[...last].length*cp.fs*ADV+cp.fs*.6+[...idt].length*ifs*ADV;
+   if(need<=avail)lines[lines.length-1]=last+IDM+idt;else lines.push(IDM+idt)}
+  const dirCols=e.dir?Math.ceil(chunk(e.dir,cp.dcpl).length/cp.dlpc):1;
+  const n=nums[e.id]||null;const c=charById(e.char);
+  let rest=lines.slice(),first=true;
+  let need=Math.max(rest.length,isNote?1:dirCols);
+  while(rest.length||need>0){
+   const room=COLS-page.used;
+   if(need>room&&page.used>0&&need<=COLS){newPage();continue}
+   const take=Math.min(need,COLS-page.used);
+   const g={e,type:e.type,char:c,dir:first?e.dir:'(続き)',lines:rest.slice(0,take),n:first?n:null,start:page.used,cols:take,cont:!first};
+   while(g.lines.length<take)g.lines.push('');
+   page.groups.push(g);page.used+=take;rest=rest.slice(take);need-=take;first=false;
+   if(need>0)newPage();
+  }
+ }
+ if(pages.length>1&&!pages[pages.length-1].groups.length)pages.pop();
+ return pages;
+}
+
+/* ============ 最終ページ：収録セリフ集計（キャンバス／Excel共通の設計図） ============ */
+function summarySpec(){
+ if(S0.opt.summary===false)return null;
+ const nums=numbers();let wa='';const eps=[];const epStart={};const st=new Map();const off=new Map();
+ const plain=t=>[...String(t||'').replace(/[「」『』\s　]/g,'')].length;
+ for(const e of S0.entries){
+  if(e.type==='section'){if((e.lv||'wa')==='wa'&&e.text&&e.text.trim())wa=e.text.trim();continue}
+  if(e.type!=='line'||e.ex)continue;
+  const c=charById(e.char);const n=nums[e.id];
+  if(!c||!n){const k=c?c.name:'（キャラ未設定）';off.set(k,(off.get(k)||0)+1);continue}
+  const ep=wa||'—';if(!eps.includes(ep))eps.push(ep);
+  if(!epStart[ep])epStart[ep]=n.a;
+  let o=st.get(c.id);if(!o){o={c,n:0,ch:0,first:n.a,last:n.a,ids:[],ep:{},as:[]};st.set(c.id,o)}o.as.push(n.a);
+  o.n++;o.ch+=plain(e.text);o.last=n.a;o.ep[ep]=(o.ep[ep]||0)+1;
+  for(const id of String(e.memo||'').split(/\s+/))if(/\d/.test(id))o.ids.push(id);
+ }
+ const rows=[...st.values()];const tot=rows.reduce((a,o)=>a+o.n,0),totCh=rows.reduce((a,o)=>a+o.ch,0);
+ const cells=[],add=(r1,c1,r2,c2,v,o={})=>cells.push({r1,c1,r2,c2,v:String(v??''),...o});
+ const DARK='#2b3038',HEAD='#3a3f47';
+ // 見出し
+ add(1,0,1,49,'',{fill:DARK,nb:true});
+ add(2,0,4,29,'収録セリフ集計',{size:15,bold:true,ha:'left',nb:true});
+ add(5,0,7,29,S0.meta.title||'（タイトル未入力）',{size:22,bold:true,ha:'left',nb:true});
+ const tile=(c1,c2,label,val,unit)=>{add(2,c1,4,c2,label,{size:11,fill:'#eef0f3',color:'#4b5058'});add(5,c1,7,c2,val+unit,{size:24,bold:true,fill:'#eef0f3'})};
+ tile(31,36,'総セリフ数',tot,'');tile(37,42,'収録キャラ',rows.length,'人');tile(43,49,'総文字数（「」除く）',totCh.toLocaleString(),'字');
+ // 表見出し
+ const EP0=31,epMax=6,epShow=eps.slice(0,epMax);
+ const H=[[0,6,'キャラクター'],[7,9,'セリフ数'],[10,15,'構成比'],[16,18,'文字数'],[19,22,'番号（通し）'],[23,30,'ファイルID']];
+ for(const [a,b,t] of H)add(8,a,8,b,t,{size:11,bold:true,fill:HEAD,color:'#fff'});
+ epShow.forEach((ep,i)=>add(8,EP0+i*3,8,EP0+i*3+2,ep,{size:10,bold:true,fill:HEAD,color:'#fff'}));
+ if(!epShow.length)add(8,EP0,8,49,'',{fill:HEAD});else if(EP0+epShow.length*3<=49)add(8,EP0+epShow.length*3,8,49,'',{fill:HEAD});
+ const maxRows=30;let r=9;
+ rows.slice(0,maxRows).forEach((o,i)=>{const z=i%2?'#f6f7f9':'';
+  add(r,0,r,0,'',{fill:o.c.color||'#ffffff'});
+  add(r,1,r,6,o.c.name,{size:13,bold:true,ha:'left',fill:z});
+  add(r,7,r,9,o.n,{size:14,bold:true,fill:z});
+  add(r,10,r,15,Math.round(o.n/Math.max(1,tot)*1000)/10+'%',{size:10,ha:'right',fill:z,bar:o.n/Math.max(1,tot),barColor:o.c.color||'#c3c7cf'});
+  add(r,16,r,18,o.ch.toLocaleString(),{size:11,fill:z});
+  add(r,19,r,22,o.first===o.last?String(o.first):`${o.first}〜${o.last}`,{size:10,fill:z});
+  add(r,23,r,30,o.ids.length?(o.ids.length>1?`${o.ids[0]}〜${o.ids[o.ids.length-1]}`:o.ids[0]):'—',{size:9,fill:z});
+  epShow.forEach((ep,k)=>add(r,EP0+k*3,r,EP0+k*3+2,o.ep[ep]||'',{size:11,fill:z}));
+  if(epShow.length&&EP0+epShow.length*3<=49)add(r,EP0+epShow.length*3,r,49,'',{fill:z});
+  r++});
+ add(r,0,r,6,'合計',{size:12,bold:true,ha:'left',bt:true});add(r,7,r,9,tot,{size:14,bold:true,bt:true});add(r,10,r,15,'100%',{size:10,ha:'right',bt:true});
+ add(r,16,r,18,totCh.toLocaleString(),{size:11,bold:true,bt:true});add(r,19,r,30,'',{bt:true});
+ epShow.forEach((ep,k)=>add(r,EP0+k*3,r,EP0+k*3+2,rows.reduce((a,o)=>a+(o.ep[ep]||0),0),{size:11,bold:true,bt:true}));
+ if(epShow.length&&EP0+epShow.length*3<=49)add(r,EP0+epShow.length*3,r,49,'',{bt:true});
+ // 登場の分布：台本の頭→終わりを43区画に分け、セリフがある区画をキャラ色で塗る（収録の組み順の目安）
+ const B0=7,NB=43,bin=a=>Math.min(NB-1,Math.floor((a-1)/Math.max(1,tot)*NB));
+ let rr=r+2;
+ if(rows.length&&rr+2<=40){
+  add(rr,0,rr,49,'登場の分布　台本の頭 → 終わり（色の付いた区画にそのキャラのセリフがあります。収録の組み順の目安に）',{size:11,bold:true,ha:'left',nb:true});rr++;
+  add(rr,0,rr,6,'',{fill:HEAD});
+  const starts=eps.map(ep=>({ep,b:bin(epStart[ep])}));let prev=B0;
+  if(!starts.length||starts[0].b>0)add(rr,B0,rr,B0+(starts.length?starts[0].b-1:NB-1),'',{fill:HEAD});
+  starts.forEach((x,i)=>{const b1=B0+x.b,b2=B0+(i+1<starts.length?starts[i+1].b-1:NB-1);if(b2>=b1)add(rr,b1,rr,b2,x.ep,{size:9,bold:true,fill:i%2?'#4d535d':HEAD,color:'#fff'})});
+  rr++;
+  for(const o of rows){if(rr>40)break;
+   const has=new Array(NB).fill(0);for(const a of o.as)has[bin(a)]++;
+   add(rr,0,rr,0,'',{fill:o.c.color||'#ffffff'});add(rr,1,rr,6,o.c.name,{size:11,bold:true,ha:'left'});
+   for(let k=0;k<NB;k++)add(rr,B0+k,rr,B0+k,has[k]>1?String(has[k]):'',{size:8,fill:has[k]?(o.c.color||'#c3c7cf'):'',color:'#3a3f47'});
+   rr++}
+ }
+ const notes=[];
+ if(off.size)notes.push('番号を振らないキャラ（集計外）：'+[...off.entries()].map(([k,v])=>`${k} ${v}`).join('、'));
+ if(eps.length>epMax)notes.push(`話ごとの内訳は先頭${epMax}話まで表示（全${eps.length}話）`);
+ if(rows.length>maxRows)notes.push(`キャラは上位${maxRows}人まで表示`);
+ add(41,0,41,49,notes.join('　／　'),{size:10,ha:'left',color:'#4b5058',nb:true});
+ return {cells};
+}
+function drawSummary(ctx,spec,pi,np,scale){
+ ctx.save();ctx.scale(scale,scale);ctx.fillStyle='#fff';ctx.fillRect(0,0,CANVAS_W,CANVAS_H);ctx.translate(M,M);
+ for(const c of spec.cells){
+  const x=colX(c.c1),y=ry(c.r1),w=colX(c.c2+1)-x,h=rb(c.r2)-y;
+  if(c.fill){ctx.fillStyle=c.fill;ctx.fillRect(x,y,w,h)}
+  if(c.bar){ctx.fillStyle=c.barColor;ctx.fillRect(x+4,y+h*.28,(w-52)*c.bar,h*.44);ctx.strokeStyle='#9a9a9a';ctx.lineWidth=.4;ctx.strokeRect(x+4,y+h*.28,(w-52)*c.bar,h*.44)}
+  if(!c.nb){ctx.lineWidth=.5;ctx.strokeStyle=LINE;ctx.strokeRect(x,y,w,h)}
+  if(c.bt){ctx.lineWidth=1.4;ctx.strokeStyle='#2b3038';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.stroke()}
+  if(c.v){ctx.font=`${c.bold?'700 ':''}${c.size||11}px ${FONT}`;ctx.fillStyle=c.color||'#15171b';ctx.textBaseline='middle';
+   let sz=c.size||11;while(ctx.measureText(c.v).width>w-12&&sz>6){sz-=.5;ctx.font=`${c.bold?'700 ':''}${sz}px ${FONT}`}
+   if(c.ha==='left'){ctx.textAlign='left';ctx.fillText(c.v,x+8,y+h/2)}else if(c.ha==='right'){ctx.textAlign='right';ctx.fillText(c.v,x+w-6,y+h/2)}else{ctx.textAlign='center';ctx.fillText(c.v,x+w/2,y+h/2)}}
+ }
+ htext(ctx,pageLabel(pi+1,np),{x:0,y:ry(42),w:PAGE_W,h:rb(42)-ry(42)},11,{color:'#333'});
+ ctx.restore();
+}
+/* ============ キャンバス描画（プレビュー／PDF共通） ============ */
+const FONT='"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif';
+const ROT='ー―‐－-–—〜～…‥:：;；=＝()（）「」『』【】[]［］{}｛｝<>＜＞〈〉《》→←↑↓';
+const SMALL='ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ';
+const PUNC='、。，．,.';
+function vline(ctx,str,x,y,size){
+ let k=0;
+ for(const ch of str){
+  const cy=y+k*size*ADV+size/2;
+  ctx.save();ctx.translate(x,cy);
+  if(ROT.includes(ch)){ctx.rotate(Math.PI/2)}
+  else if(PUNC.includes(ch)){ctx.translate(size*.55,-size*.55)}
+  else if(SMALL.includes(ch)){ctx.translate(size*.1,-size*.1)}
+  else if(/[A-Za-z0-9 !?#%&*+\/'"]/.test(ch)){ctx.rotate(Math.PI/2)}
+  ctx.fillText(ch,0,0);ctx.restore();k+=/[A-Za-z0-9 ]/.test(ch)?.6:1;
+ }
+}
+function vtext(ctx,text,b,o){
+ const pad=o.pad??4;let size=o.size;const min=o.min??5;
+ const raw=String(text||'');if(!raw)return;
+ let lines,cpl;
+ for(;;){cpl=Math.max(1,Math.floor((b.h-pad*2)/(size*ADV))-(o.indent||0));lines=chunk(raw,cpl);
+  if(lines.length*size*1.18<=b.w-2||size<=min)break;size-=.5}
+ ctx.font=`${o.bold?'700 ':''}${size}px ${FONT}`;ctx.fillStyle=o.color||'#111';ctx.textAlign='center';ctx.textBaseline='middle';
+ const lg=size*1.18;const total=lines.length*lg;
+ const x0=b.x+b.w/2+total/2-lg/2;
+ lines.forEach((ln,i)=>{const len=[...ln].length;
+  const y=o.valign==='bottom'?b.y+b.h-pad-len*size*ADV:o.valign==='center'?b.y+(b.h-len*size*ADV)/2:b.y+pad+(o.indent||0)*size*ADV;
+  vline(ctx,ln,x0-i*lg,y,size)});
+}
+function htext(ctx,t,b,size,o={}){ctx.font=`${o.bold?'700 ':''}${size}px ${FONT}`;ctx.fillStyle=o.color||'#111';ctx.textAlign='center';ctx.textBaseline='middle';
+ let s=size;while(ctx.measureText(t).width>b.w-4&&s>5){s-=.5;ctx.font=`${o.bold?'700 ':''}${s}px ${FONT}`}ctx.fillText(t,b.x+b.w/2,b.y+b.h/2)}
+const colX=i=>CX[i];
+const entryCol=c=>42-c; // ページ内の列番号(0=右端)→シート列
+function pageLabel(i,n){const f=S0.opt.pg;return f==='dash'?`- ${i} -`:f==='p'?`P.${i}`:`${i} / ${n}`}
+function drawPage(ctx,pg,pi,np,scale){
+ ctx.save();ctx.scale(scale,scale);
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,CANVAS_W,CANVAS_H);ctx.translate(M,M);
+ const cp=caps();
+ const rect=(x,y,w,h,fill)=>{if(fill){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h)}};
+ const stroke=(x,y,w,h,lw=.6,c=LINE)=>{ctx.lineWidth=lw;ctx.strokeStyle=c;ctx.strokeRect(x,y,w,h)};
+ // 本文の列
+ const occupied=new Array(COLS).fill(null);
+ for(const g of pg.groups){for(let k=0;k<g.cols;k++)occupied[g.start+k]=g}
+ // 空き列
+ for(let c=0;c<COLS;c++){if(occupied[c])continue;const x=colX(entryCol(c));
+  for(const [a,z] of [[1,2],[3,7],[8,12],[13,40],[41,41]])stroke(x,ry(a),W,rb(z)-ry(a))}
+ for(const g of pg.groups){
+  if(g.type==='head'){const x=colX(entryCol(g.start));
+   stroke(x,ry(1),W,rb(2)-ry(1));stroke(x,ry(41),W,rb(41)-ry(41));rect(x,ry(3),W,rb(40)-ry(3),'#000');stroke(x,ry(3),W,rb(40)-ry(3),.6,'#000');
+   vtext(ctx,g.text,{x,y:ry(3),w:W,h:rb(40)-ry(3)},{size:fz('head'),min:8,bold:true,color:'#fff',pad:14});continue}
+  const xL=colX(entryCol(g.start+g.cols-1)),xR=colX(entryCol(g.start))+W,gw=xR-xL;
+  const col=g.char&&g.char.color&&g.type==='line'?g.char.color:'';
+  // 番号（上段）
+  stroke(xL,ry(1),gw,rb(2)-ry(1));
+  if(g.n)htext(ctx,String(g.n.c),{x:xL,y:ry(1),w:gw,h:rb(2)-ry(1)},fz('no'));
+  // 演出
+  stroke(xL,ry(3),gw,rb(7)-ry(3));
+  if(g.type==='line'&&g.dir){const dl=chunk(g.dir,cp.dcpl);
+   for(let k=0;k<g.cols;k++){const part=dl.slice(k*cp.dlpc,(k+1)*cp.dlpc).join('\n');if(part)vtext(ctx,part,{x:colX(entryCol(g.start+k)),y:ry(3),w:W,h:rb(7)-ry(3)},{size:cp.dfs,min:cp.dfs,pad:4,color:g.cont?'#888':'#222'})}}
+  // キャラ
+  rect(xL,ry(8),gw,rb(12)-ry(8),col);stroke(xL,ry(8),gw,rb(12)-ry(8));
+  if(g.type==='line'&&g.char)vtext(ctx,g.char.name,{x:xL,y:ry(8),w:gw,h:rb(12)-ry(8)},{size:fz('name'),bold:true,valign:'center',pad:5,color:g.cont?'#777':'#111'});
+  // セリフ（1列ずつ）
+  for(let k=0;k<g.cols;k++){const x=colX(entryCol(g.start+k));
+   rect(x,ry(13),W,rb(40)-ry(13),S0.opt.tint&&col?col:'');stroke(x,ry(13),W,rb(40)-ry(13));
+   const [t,idt]=(g.lines[k]||'').split(IDM);const bx={x,y:ry(13),w:W,h:rb(40)-ry(13)};
+   if(t)vtext(ctx,t,bx,{size:cp.fs,pad:LINE_PAD,indent:g.type==='note'?2:0,color:g.type==='note'?'#333':'#111',min:cp.fs*.8});
+   if(idt)vtext(ctx,idt,bx,{size:idFs(cp.fs),pad:LINE_PAD,color:'#555',min:idFs(cp.fs),valign:'bottom'});
+  }
+  // 通し番号（下段）
+  stroke(xL,ry(41),gw,rb(41)-ry(41));
+  if(g.n)htext(ctx,String(g.n.a),{x:xL,y:ry(41),w:gw,h:rb(41)-ry(41)},fz('no'));
+ }
+ // 見出し列（AR）
+ const ar=colX(43),gray='#bfbfbf';
+ const lab=(a,z,t,sz,vert)=>{rect(ar,ry(a),W,rb(z)-ry(a),gray);stroke(ar,ry(a),W,rb(z)-ry(a));const b={x:ar,y:ry(a),w:W,h:rb(z)-ry(a)};vert?vtext(ctx,t,b,{size:sz,valign:'center'}):htext(ctx,t,b,sz)};
+ lab(1,2,'No',11,false);lab(3,7,'演出',13,true);lab(8,12,'キャラクター',10,true);lab(13,40,'セリフ',16,true);lab(41,41,'No',11,false);
+ // 右の帯
+ const sh=S0.meta.show,band=(ci,a,txt,on)=>{const x=colX(ci),y=ry(a),h=rb(41)-y;
+  if(on){rect(x,y,W,h,'#000');stroke(x,y,W,h,.6,'#000');if(txt)vtext(ctx,txt,{x,y,w:W,h},{size:fz('head'),min:8,bold:true,color:'#fff',pad:8})}else stroke(x,y,W,h,.4)};
+ band(45,4,pg.head.wa,sh.wa);band(46,3,pg.head.sho,sh.sho);band(47,2,pg.head.bu,sh.bu);
+ const tx=colX(48),ty=ry(2),th=rb(41)-ty;
+ ctx.lineWidth=1.6;ctx.strokeStyle='#000';ctx.strokeRect(tx,ty,W*2,th);
+ if(sh.title&&S0.meta.title)vtext(ctx,S0.meta.title,{x:tx,y:ty,w:W*2,h:th},{size:fz('title'),min:10,bold:true,pad:12});
+ // 外枠
+ ctx.lineWidth=1.2;ctx.strokeStyle=LINE;ctx.strokeRect(0,0,colX(44),rb(41));
+ // ページ番号
+ htext(ctx,pageLabel(pi+1,np),{x:0,y:ry(42),w:PAGE_W,h:rb(42)-ry(42)},11,{color:'#333'});
+ ctx.restore();
+}
+async function fontsReady(){
+ try{const chars=[...new Set((S0.meta.title+S0.meta.bu+S0.meta.sho+S0.meta.wa+'0123456789No演出キャラクターセリフ（続き）/-P.'+S0.chars.map(c=>c.name).join('')+S0.entries.map(e=>e.text+e.dir+(e.memo||'')+'').join('')))].join('');
+  await Promise.race([Promise.all([document.fonts.load(`16px "Shippori Mincho"`,chars),document.fonts.load(`700 16px "Shippori Mincho"`,chars)]),new Promise(r=>setTimeout(r,4000))])}catch(e){}
+}
+async function renderPreview(){
+ const pages=paginate();const box=$('pages');const sum=summarySpec();const np=pages.length+(sum?1:0);
+ $('pvStat').textContent=`全${np}ページ・A4横・1ページ43列`;
+ const warn=[];if(S0.meta.show.title&&!S0.meta.title)warn.push('タイトル未入力');
+ const noChar=S0.entries.filter(e=>e.type==='line'&&!e.ex&&!e.char).length;if(noChar)warn.push(`キャラ未設定のセリフ ${noChar}行`);
+ const rv=S0.entries.filter(e=>e.rv).length;if(rv)warn.push(`要確認 ${rv}行`);
+ $('pvWarn').textContent=warn.join('・');
+ box.innerHTML='<p class="hint">描画中…</p>';
+ await fontsReady();
+ box.innerHTML='';
+ const zv=$('pvZoom').value;const dpr=Math.min(2,window.devicePixelRatio||1);
+ const vp=$('viewPrev'),barH=document.querySelector('.pvbar').offsetHeight;
+ const fitW=Math.max(320,(vp.clientHeight-barH-60)*CANVAS_W/CANVAS_H);
+ const cssW=zv==='fit'?Math.min(box.clientWidth-36,fitW):Math.min(box.clientWidth-36,1400)*(+zv);const scale=cssW/CANVAS_W*dpr;
+ pages.forEach((p,i)=>{const d=document.createElement('div');d.className='page';d.style.width=cssW+'px';
+  const cv=document.createElement('canvas');cv.width=Math.round(CANVAS_W*scale);cv.height=Math.round(CANVAS_H*scale);
+  drawPage(cv.getContext('2d'),p,i,np,scale);d.appendChild(cv);box.appendChild(d);
+  const l=document.createElement('div');l.className='pglabel';l.textContent=`${i+1}ページ`;box.appendChild(l)});
+ if(sum){const d=document.createElement('div');d.className='page';d.style.width=cssW+'px';
+  const cv=document.createElement('canvas');cv.width=Math.round(CANVAS_W*scale);cv.height=Math.round(CANVAS_H*scale);
+  drawSummary(cv.getContext('2d'),sum,pages.length,np,scale);d.appendChild(cv);box.appendChild(d);
+  const l=document.createElement('div');l.className='pglabel';l.textContent=`${np}ページ（セリフ数集計）`;box.appendChild(l)}
+}
+$('pvZoom').onchange=renderPreview;
+
+/* ============ ダウンロード ============ */
+let dl=null;
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}
+async function saveFile(name,blob){
+ if(dl){try{await dl.save({filename:name,data:blob});toast('保存しました：'+name);return}
+  catch(e){if(e&&e.code==='declined')return toast('保存をキャンセルしました');if(e&&e.code==='rate_limited')return toast('少し待ってからもう一度お試しください')}}
+ try{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('書き出しました：'+name)}
+ catch(e){toast('この環境ではダウンロードできませんでした')}
+}
+const baseName=()=>(S0.meta.title||'台本').replace(/[\\/:*?"<>|]/g,'_');
+
+/* ============ Excel書き出し ============ */
+async function exportXlsx(){
+ const btn=$('bExport');btn.disabled=true;btn.textContent='Excel作成中…';
+ try{
+  await loadScript(LIB.exceljs);
+  const pages=paginate();const cp=caps();const sum=summarySpec();const np=pages.length+(sum?1:0);
+  const wb=new ExcelJS.Workbook();wb.creator='ScripTune';
+  const ws=wb.addWorksheet('台本',{views:[{style:'pageBreakPreview',zoomScale:60,zoomScaleNormal:80}]});
+  const FN='ＭＳ Ｐ明朝';
+  ws.columns=CW.map((w,i)=>({width:i===44?1.29:4.86}));
+  const thin={style:'thin',color:{argb:'FF9A9A9A'}},med={style:'medium',color:{argb:'FF9A9A9A'}},bthin={style:'thin',color:{argb:'FF000000'}},bmed={style:'medium',color:{argb:'FF000000'}};
+  const argb=h=>{let x=h.replace('#','');if(x.length===3)x=x.split('').map(c=>c+c).join('');return 'FF'+x.toUpperCase()};
+  const box=(r1,c1,r2,c2,opt={})=>{ // c: 1-based
+   if(r1!==r2||c1!==c2)ws.mergeCells(r1,c1,r2,c2);
+   for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){const cell=ws.getCell(r,c);
+    const pick=(k,cond)=>cond?(opt[k]===null?undefined:(opt[k]||thin)):undefined;
+    const b=opt.noBorder?{}:{top:pick('bt',r===r1),bottom:pick('bb',r===r2),left:pick('bl',c===c1),right:pick('br',c===c2)};
+    cell.border=b;if(opt.fill)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:opt.fill}}}
+   const m=ws.getCell(r1,c1);
+   if(opt.v!==undefined&&opt.v!=='')m.value=opt.v;
+   m.font={name:FN,size:opt.size||11,bold:!!opt.bold,color:{argb:opt.color||'FF000000'}};
+   m.alignment={vertical:opt.va||'middle',horizontal:opt.ha||'center',textRotation:opt.vert?'vertical':0,wrapText:true};
+   return m;
+  };
+  pages.forEach((pg,pi)=>{
+   const R=pi*42;const r=n=>R+n;
+   RH.forEach((h,i)=>{ws.getRow(r(i+1)).height=h});
+   const occ=new Array(COLS).fill(null);for(const g of pg.groups)for(let k=0;k<g.cols;k++)occ[g.start+k]=g;
+   for(let c=0;c<COLS;c++){if(occ[c])continue;const x=entryCol(c)+1;
+    box(r(1),x,r(2),x);box(r(3),x,r(7),x,{vert:true});box(r(8),x,r(12),x,{vert:true});box(r(13),x,r(40),x,{vert:true,va:'top'});box(r(41),x,r(41),x,{bb:med})}
+   for(const g of pg.groups){
+    if(g.type==='head'){const x=entryCol(g.start)+1;box(r(1),x,r(2),x);box(r(3),x,r(40),x,{v:g.text,vert:true,size:fz('head'),bold:true,va:'top',fill:'FF000000',color:'FFFFFFFF',bt:bthin,bb:bthin,bl:bthin,br:bthin});box(r(41),x,r(41),x,{bb:med});continue}
+    const c1=entryCol(g.start+g.cols-1)+1,c2=entryCol(g.start)+1;
+    const col=g.char&&g.char.color&&g.type==='line'?argb(g.char.color):null;
+    box(r(1),c1,r(2),c2,{v:g.n?g.n.c:'',size:fz('no')});
+    { const dl=g.type==='line'&&g.dir?chunk(g.dir,cp.dcpl):[];
+      for(let k=0;k<g.cols;k++){const x=entryCol(g.start+k)+1;const part=dl.slice(k*cp.dlpc,(k+1)*cp.dlpc).join('\n');
+       box(r(3),x,r(7),x,{v:part,vert:true,size:fz('dir'),va:'top',ha:'right',color:g.cont?'FF808080':'FF000000',bl:k===g.cols-1?undefined:null,br:k===0?undefined:null})} }
+    box(r(8),c1,r(12),c2,{v:g.type==='line'&&g.char?g.char.name:'',vert:true,size:fz('name'),bold:true,fill:col,color:g.cont?'FF777777':'FF000000'});
+    for(let k=0;k<g.cols;k++){const x=entryCol(g.start+k)+1;const t=g.lines[k]||'';
+     const [tx,idt]=t.split(IDM);const m=box(r(13),x,r(40),x,{v:tx?(g.type==='note'?'　　'+tx:tx):'',vert:true,size:cp.fs,va:'top',fill:S0.opt.tint&&col?col:null,color:g.type==='note'?'FF333333':'FF000000'});
+     if(idt){const ifs=idFs(cp.fs),avail=rb(40)-ry(13)-LINE_PAD*2;const sf=1.25;const gap=Math.max(1,Math.floor((avail-[...(tx||'')].length*cp.fs*sf-[...idt].length*ifs*sf)/(cp.fs*sf)));
+      m.value={richText:[...(tx?[{text:tx,font:{name:FN,size:cp.fs}}]:[]),{text:'　'.repeat(gap),font:{name:FN,size:cp.fs}},{text:idt,font:{name:FN,size:ifs,color:{argb:'FF555555'}}}]}}}
+    box(r(41),c1,r(41),c2,{v:g.n?g.n.a:'',size:fz('no'),bb:med});
+   }
+   const AR=44;
+   box(r(1),AR,r(2),AR,{v:'No',size:14,fill:'FFBFBFBF'});box(r(3),AR,r(7),AR,{v:'演出',size:14,vert:true,fill:'FFBFBFBF'});
+   box(r(8),AR,r(12),AR,{v:'キャラクター',size:11,vert:true,fill:'FFBFBFBF'});box(r(13),AR,r(40),AR,{v:'セリフ',size:18,vert:true,fill:'FFBFBFBF'});
+   box(r(41),AR,r(41),AR,{v:'No',size:14,fill:'FFBFBFBF',bb:med});
+   const sh=S0.meta.show;
+   const band=(c,a,t,on)=>box(r(a),c,r(41),c,on?{v:t||'',vert:true,size:Math.max(10,Math.min(fz('head'),Math.floor(960/Math.max(1,[...(t||'')].length)))),bold:true,va:'top',fill:'FF000000',color:'FFFFFFFF',bt:bthin,bb:bthin,bl:bthin,br:bthin}:{});
+   band(46,4,pg.head.wa,sh.wa);band(47,3,pg.head.sho,sh.sho);band(48,2,pg.head.bu,sh.bu);
+   box(r(2),49,r(41),50,{v:sh.title?S0.meta.title:'',vert:true,size:Math.max(12,Math.min(fz('title'),Math.floor(1000/Math.max(1,[...S0.meta.title].length)))),bold:true,va:'top',bt:bmed,bb:bmed,bl:bmed,br:bmed});
+   box(r(42),1,r(42),50,{v:pageLabel(pi+1,np),size:11,noBorder:true});
+   if(pi<np-1)ws.getRow(r(42)).addPageBreak();
+  });
+  if(sum){const R0=pages.length*42;const r=n=>R0+n;RH.forEach((h,i)=>{ws.getRow(r(i+1)).height=h});
+   const hx=h=>h?argb(h):null;
+   for(const c of sum.cells){const m=box(r(c.r1),c.c1+1,r(c.r2),c.c2+1,{v:c.v,size:c.size||11,bold:c.bold,ha:c.ha||'center',fill:hx(c.fill),color:c.color?argb(c.color):'FF15171B',noBorder:c.nb,bt:c.bt?{style:'medium',color:{argb:'FF2B3038'}}:undefined});
+    if(/^\d+$/.test(c.v))m.value=+c.v}
+   box(r(42),1,r(42),50,{v:pageLabel(np,np),size:11,noBorder:true});}
+  ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:np,horizontalCentered:true,verticalCentered:true,
+   margins:{left:.3,right:.3,top:.3,bottom:.3,header:.2,footer:.2},printArea:`A1:AX${np*42}`};
+  ws.headerFooter={oddFooter:''};
+  const buf=await wb.xlsx.writeBuffer();
+  await saveFile(baseName()+'_収録台本.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ }catch(e){console.error(e);toast('Excelの書き出しに失敗しました：'+e.message,5000)}
+ finally{btn.disabled=false;btn.textContent='書き出し ▾'}
+}
+
+/* ============ PDF書き出し ============ */
+async function exportPdf(){
+ const btn=$('bExport');btn.disabled=true;
+ try{
+  btn.textContent='準備中…';await loadScript(LIB.jspdf);await fontsReady();
+  const pages=paginate();const sum=summarySpec();const np=pages.length+(sum?1:0);const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:'landscape',unit:'pt',format:'a4',compress:true});
+  const PW=842,PH=595,PM=14;const k=Math.min((PW-PM*2)/CANVAS_W,(PH-PM*2)/CANVAS_H);const w=CANVAS_W*k,h=CANVAS_H*k;
+  const scale=2.4;const cv=document.createElement('canvas');cv.width=Math.round(CANVAS_W*scale);cv.height=Math.round(CANVAS_H*scale);const ctx=cv.getContext('2d');
+  for(let i=0;i<np;i++){btn.textContent=`PDF作成中 ${i+1}/${np}`;
+   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);if(i<pages.length)drawPage(ctx,pages[i],i,np,scale);else drawSummary(ctx,sum,i,np,scale);
+   if(i>0)pdf.addPage('a4','landscape');pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',(PW-w)/2,(PH-h)/2,w,h,undefined,'FAST');
+   await new Promise(r=>setTimeout(r,0))}
+  pdf.setProperties({title:S0.meta.title||'台本'});
+  await saveFile(baseName()+'_収録台本.pdf',pdf.output('blob'));
+ }catch(e){console.error(e);toast('PDFの書き出しに失敗しました：'+e.message,5000)}
+ finally{btn.disabled=false;btn.textContent='書き出し ▾'}
+}
+
+/* ============ 取り込み：テキスト解析 ============ */
+const SEC_RE=/^(第\s*[0-9０-９一二三四五六七八九十百〇零]+\s*[話章部幕]|(?:episode|ep\.?|chapter)\s*\d+)/i;
+const secKind=s=>{const m=s.match(/[話章部幕]/);if(!m)return 'wa';return m[0]==='部'?'bu':m[0]==='章'?'sho':'wa'};
+const ID_RE=/^[（(]\s*[0-9A-Za-z_\-\.]+\s*[）)]$/;
+const OPENQ='「『“';
+const NZ=s=>s.normalize('NFKC');
+/* ファイルID：形式（shape）で判定。記憶した形式はブラウザに保存、既定で「数字7桁＋n＋数字3桁」 */
+const ID_BUILTIN=['\\d{7}n\\d{3}'];
+const idCand=s=>{const z=NZ(s.trim());let m=z.match(/^[(]\s*([0-9A-Za-z_\-.]+)\s*[)]$/)||z.match(/^([0-9A-Za-z_\-.]{5,})$/);
+ if(!m||!/\d/.test(m[1])||/^\d{1,4}$/.test(m[1]))return null;return m[1]};
+const shapeOf=id=>id.replace(/\d+|[A-Za-z]+|[^\dA-Za-z]+/g,t=>/^\d/.test(t)?`\\d{${t.length}}`:t.replace(/[.\-]/g,c=>'\\'+c));
+const shapeLabel=sh=>sh.replace(/\\d\{(\d+)\}/g,'＋数字$1桁＋').replace(/\\/g,'').replace(/＋+/g,'＋').replace(/^＋|＋$/g,'');
+function idMemory(){let a=[];try{a=JSON.parse(localStorage.getItem('al-script-maker-idfmt')||'[]')}catch(e){}return [...new Set(ID_BUILTIN.concat(a))]}
+function idRemember(sh){try{const a=JSON.parse(localStorage.getItem('al-script-maker-idfmt')||'[]');if(!a.includes(sh)){a.push(sh);localStorage.setItem('al-script-maker-idfmt',JSON.stringify(a))}}catch(e){}}
+const isCmd=s=>/^[\/／]{2,}/.test(s);
+const depthOf=s=>{let d=0;for(const ch of s){if(ch==='「'||ch==='『')d++;else if(ch==='」'||ch==='』')d--}return d};
+function parseFlow(text,opt){
+ const raw=text.replace(/\r\n?/g,'\n').replace(/_x000D_/g,'').split('\n');
+ const lines=raw.map(l=>l.replace(/\s+$/,''));
+ const res={title:'',entries:[],skipped:[],names:new Map()};
+ // 話者候補：次の空でない行が「で始まる短い行
+ const nextNon=i=>{for(let j=i+1;j<lines.length;j++){if(lines[j].trim())return lines[j].trim()}return ''};
+ for(let i=0;i<lines.length;i++){const s=lines[i].trim();
+  if(!s||isCmd(s)||s.length>14||OPENQ.includes(s[0])||/[。、！？」』]/.test(s)||idCand(s))continue;
+  if(OPENQ.includes(nextNon(i)[0]||''))res.names.set(s,(res.names.get(s)||0)+1)}
+ for(const l of lines){const m=l.trim().match(/^([^\s「『：:（(]{1,12})\s*[「『]/);if(m)res.names.set(m[1],(res.names.get(m[1])||0)+1)}
+ let cur=null,depth=0,speaker='',last=null,justNamed=false;
+ const idRes=(opt.ids||idMemory()).map(x=>new RegExp('^'+x+'$'));
+ const isId=s=>{const c=idCand(s);return c&&idRes.some(r=>r.test(c))?c:null};
+ const push=e=>{e.id=uid();e.ex=false;e.memo=e.memo||'';e.dir=e.dir||'';res.entries.push(e);return e};
+ const join=(a,b)=>opt.keep?a+'\n'+b:a+b;
+ for(let idx=0;idx<lines.length;idx++){
+  const line=lines[idx];const s=line.trim();
+  if(cur&&depth>0){ if(!s){continue}
+   if(isCmd(s)){cur.rv=true}else{cur.text=join(cur.text,line.replace(/^[\s　]/,''));depth+=depthOf(s);if(depth<=0){last=cur;cur=null}continue}
+  }
+  if(!s){speaker='';justNamed=false;continue}
+  const wasNamed=justNamed;justNamed=false;
+  if(isCmd(s)){const body=s.replace(/^[\/／]{2,}/,'').trim();
+   if(!body||/^[0-9０-９]+$/.test(body)||/^[―ー—\-=＝■□◆◇●○・_＿\s]+$/.test(body)){res.skipped.push([s,'区切り線・定規']);continue}
+   if(opt.sec!==false&&SEC_RE.test(NZ(body))&&body.length<=20){push({type:'section',lv:secKind(body),text:body,rv:false});continue}
+   if(!res.title&&!res.entries.length&&/シナリオ|台本|スクリプト|ボイス/.test(body)){res.title=body.replace(/\s+/g,' ');res.titleLine=body;continue}
+   push({type:'note',char:'',text:body,rv:false});continue}
+  {const id=isId(s);if(id){if(last&&last.type==='line'){last.memo=[last.memo,id].filter(Boolean).join(' ')}else res.skipped.push([s,'ファイルID（直前にセリフなし）']);continue}}
+  if(/^[0-9０-９]{1,4}$/.test(s)){res.skipped.push([s,'ページ番号らしき数字']);continue}
+  if(opt.sec!==false&&SEC_RE.test(NZ(s))&&s.length<=20){push({type:'section',lv:secKind(s),text:s,rv:false});continue}
+  if(res.names.has(s)){speaker=s;justNamed=true;continue}
+  let body=s,rv=false;
+  let m=s.match(/^([^\s「『：:（(]{1,12})\s*([「『].*)$/);
+  if(m&&res.names.has(m[1])){speaker=m[1];body=m[2]}
+  else if((m=s.match(/^([^\s：:「『]{1,12})\s*[：:]\s*(.+)$/))){speaker=m[1];res.names.set(m[1],(res.names.get(m[1])||0)+1);body=m[2]}
+  const inline=body!==s;
+  if(OPENQ.includes(body[0])||wasNamed||inline){
+   let sp=speaker;if(!sp){sp=last&&last.type==='line'?last.name:'';rv=true}
+   if(OPENQ.includes(body[0])&&!wasNamed&&!inline)rv=true; // 名前行なしの「」
+   const e=push({type:'line',name:sp,text:body,rv:rv||!sp||(res.names.get(sp)||0)<2});
+   depth=depthOf(body);if(depth>0)cur=e;else last=e;
+   continue}
+  push({type:'note',char:'',text:s,rv:true});
+ }
+ if(opt.strip){for(const e of res.entries)if(e.type==='line')e.text=e.text.replace(/^[「『]/,'').replace(/[」』]$/,'')}
+ return res;
+}
+/* 表形式 */
+const ROLE=[['text','セリフ／本文'],['char','キャラクター'],['dir','演出'],['note','ト書き'],['memo','メモ・ID'],['flag','出力可否'],['','使わない']];
+function guessRole(h){h=String(h||'').trim();
+ if(/出力|可否|収録有無|要否/.test(h))return 'flag';
+ if(/セリフ|台詞|せりふ|本文|テキスト|dialog|line|script/i.test(h))return 'text';
+ if(/ID|ファイル|備考|メモ|memo|note|file/i.test(h))return 'memo';
+ if(/ト書/.test(h))return 'note';
+ if(/キャラ(?!.*ID)|話者|役名|名前|character|speaker|name/i.test(h))return 'char';
+ if(/演出|使用箇所|項目|シーン|状況|感情|用途|カテゴリ|場面|条件|scene/i.test(h))return 'dir';
+ return '';}
+function detectTable(rows){
+ let best=-1,score=0;
+ for(let i=0;i<Math.min(rows.length,20);i++){const sc=rows[i].filter(c=>guessRole(c)).length+(rows[i].some(c=>guessRole(c)==='text')?2:0);if(sc>score){score=sc;best=i}}
+ if(best<0||score<3){ // 見出しなし：一番長い列をセリフに
+  const n=Math.max(...rows.map(r=>r.length),0);const avg=[];for(let c=0;c<n;c++){const v=rows.map(r=>String(r[c]||''));avg.push(v.reduce((a,b)=>a+b.length,0)/Math.max(1,v.filter(Boolean).length))}
+  const tc=avg.indexOf(Math.max(...avg));return {hdr:-1,roles:avg.map((_,i)=>i===tc?'text':'')}}
+ return {hdr:best,roles:rows[best].map(guessRole)};
+}
+function tableToEntries(rows,hdr,roles,defName){
+ const ents=[];const ix=k=>roles.map((r,i)=>r===k?i:-1).filter(i=>i>=0);
+ const T=ix('text'),C=ix('char'),D=ix('dir'),N=ix('note'),M=ix('memo'),F=ix('flag');
+ const clean=v=>String(v??'').replace(/_x000D_/g,'').replace(/\r/g,'').trim();
+ for(let r=hdr+1;r<rows.length;r++){const row=rows[r];
+  let text=T.map(i=>clean(row[i])).filter(Boolean).join('\n');const dir=D.map(i=>clean(row[i])).filter(Boolean).join('／').replace(/\n+/g,' ');
+  const note=N.map(i=>clean(row[i])).filter(Boolean).join('\n');const memo=M.map(i=>clean(row[i])).filter(Boolean).join(' ／ ').replace(/\n+/g,' ');
+  const flag=F.map(i=>clean(row[i])).join('');const name=C.map(i=>clean(row[i])).filter(Boolean)[0]||defName;
+  if(!text&&!note)continue;
+  const ex=/[×✕xX✖]|不要|なし|無し|NG/.test(flag);
+  let extra='';const mm=text.match(/\n\s*\n\s*(※[\s\S]*)$/);if(mm){extra=mm[1].trim();text=text.slice(0,mm.index).trim()}
+  if(note)ents.push({id:uid(),type:'note',char:'',dir:'',text:note,memo:'',ex,rv:false});
+  if(text)ents.push({id:uid(),type:'line',name,dir,text,memo,ex,rv:!C.length&&!defName});
+  if(extra)ents.push({id:uid(),type:'note',char:'',dir:'',text:extra,memo:'',ex,rv:false});
+ }
+ return ents;
+}
+
+/* ファイル読み取り */
+async function readDocx(buf){
+ await loadScript(LIB.jszip);const zip=await JSZip.loadAsync(buf);
+ const f=zip.file('word/document.xml');if(!f)throw new Error('Wordの本文が見つかりません');
+ const xml=new DOMParser().parseFromString(await f.async('string'),'application/xml');
+ const W_NS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const body=xml.getElementsByTagNameNS(W_NS,'body')[0];
+ const paraText=p=>{let t='';const walk=n=>{for(const c of n.childNodes){if(c.nodeType!==1)continue;const ln=c.localName;
+   if(ln==='t')t+=c.textContent;else if(ln==='tab')t+='\t';else if(ln==='br'||ln==='cr')t+='\n';else if(ln==='del'||ln==='instrText')continue;else walk(c)}};walk(p);return t};
+ const lines=[],tables=[];
+ for(const n of body.childNodes){if(n.nodeType!==1)continue;
+  if(n.localName==='p')lines.push(paraText(n));
+  else if(n.localName==='tbl'){const rows=[];for(const tr of n.getElementsByTagNameNS(W_NS,'tr')){rows.push([...tr.getElementsByTagNameNS(W_NS,'tc')].map(tc=>[...tc.getElementsByTagNameNS(W_NS,'p')].map(paraText).join('\n')))}tables.push(rows)}}
+ return {text:lines.join('\n'),tables};
+}
+async function readXlsx(buf){
+ await loadScript(LIB.exceljs);const wb=new ExcelJS.Workbook();await wb.xlsx.load(buf);
+ const sheets=[];
+ wb.eachSheet(ws=>{const rows=[];ws.eachRow({includeEmpty:true},(row,rn)=>{const a=[];row.eachCell({includeEmpty:true},(c,cn)=>{let v=c.value;
+   if(v&&typeof v==='object'){if(v.richText)v=v.richText.map(x=>x.text).join('');else if('result' in v)v=v.result;else if(v.text)v=v.text;else v=c.text}
+   a[cn-1]=v==null?'':String(v)});rows[rn-1]=a});
+  sheets.push({name:ws.name,rows:Array.from(rows,r=>r||[])})});
+ return sheets;
+}
+function readCsv(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+ if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+ else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}else if(c!=='\r')f+=c}
+ if(f||row.length){row.push(f);rows.push(row)}return rows}
+async function readPdf(buf){
+ await loadScript(LIB.pdf);await loadScript(LIB.pdfw);
+ const lib=window.pdfjsLib||window['pdfjs-dist/build/pdf'];lib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
+ const doc=await lib.getDocument({data:buf}).promise;const out=[];let vertical=0,total=0;
+ for(let p=1;p<=doc.numPages;p++){const page=await doc.getPage(p);const tc=await page.getTextContent();
+  const items=tc.items.filter(it=>it.str&&it.str.trim());total+=items.length;
+  for(const it of items){if(Math.abs(it.transform[1])>Math.abs(it.transform[0])||(it.height>it.width*1.5&&[...it.str].length>2))vertical++}
+  const rows=[];for(const it of items){const y=Math.round(it.transform[5]);let r=rows.find(r=>Math.abs(r.y-y)<=3);if(!r){r={y,its:[]};rows.push(r)}r.its.push(it)}
+  rows.sort((a,b)=>b.y-a.y);let prevY=null;
+  for(const r of rows){r.its.sort((a,b)=>a.transform[4]-b.transform[4]);if(prevY!==null&&prevY-r.y>(r.its[0].height||10)*1.9)out.push('');out.push(r.its.map(i=>i.str).join(''));prevY=r.y}
+  out.push('')}
+ return {text:out.join('\n'),total,vertical};
+}
+
+/* 取り込みダイアログ */
+let pending=null;
+function openImport(){$('mImport').classList.add('on');$('iResult').innerHTML='';$('bIGo').disabled=true;pending=null}
+function closeImport(){$('mImport').classList.remove('on')}
+$('bImport').onclick=openImport;$('bICancel').onclick=closeImport;
+$('bPick').onclick=()=>$('fIn').click();
+$('fIn').onchange=ev=>{const f=ev.target.files[0];if(f)handleFile(f);ev.target.value=''};
+const dz=$('dz');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f)handleFile(f)});
+$('bPaste').onclick=()=>{const t=$('pasteIn').value;if(!t.trim())return toast('テキストを貼り付けてください');showFlowText(t,'貼り付けテキスト',[])};
+const impOpt=()=>({keep:$('iKeep').checked,strip:false,sec:$('iSec').checked});
+$('iSec').onchange=$('iKeep').onchange=()=>{if(idState&&pending&&pending.src===idState.src)rerunFlow()};
+async function handleFile(f){
+ const name=f.name,ext=(name.split('.').pop()||'').toLowerCase();const alerts=[];
+ $('iResult').innerHTML=`<p class="hint">「${esc(name)}」を解析中…</p>`;
+ try{const buf=await f.arrayBuffer();
+  if(ext==='docx'){const d=await readDocx(buf);
+   const flow=parseFlow(d.text,impOpt());const ok=flow.entries.length;
+   if(d.tables.length&&d.tables.some(t=>t.length>2)&&ok<5){const t=d.tables.sort((a,b)=>b.length-a.length)[0];return showTable(t,name,['Wordの表から読み込みます'])}
+   if(d.tables.length)alerts.push(`表が${d.tables.length}個ありました。本文の台本部分のみ読み込んでいます。`);
+   return showFlowText(d.text,name,alerts)}
+  if(ext==='xlsx'||ext==='xlsm'){const sheets=await readXlsx(buf);
+   const sh=sheets.map(s=>({...s,cnt:s.rows.filter(r=>r.some(v=>String(v).trim())).length})).sort((a,b)=>b.cnt-a.cnt);
+   if(!sh.length||!sh[0].cnt)throw new Error('データのあるシートがありません');
+   if(sh.length>1)alerts.push(`シートが${sh.length}枚ありました。行数の最も多い「${sh[0].name}」を読み込みます（他：${sh.slice(1).map(s=>s.name).join('、')}）。`);
+   return showTable(sh[0].rows,name,alerts,sh[0].name)}
+  if(ext==='csv'){return showTable(readCsv(new TextDecoder().decode(buf)),name,alerts)}
+  if(ext==='txt'){return showFlowText(new TextDecoder().decode(buf),name,alerts)}
+  if(ext==='pdf'){const p=await readPdf(buf);
+   if(!p.total)throw new Error('文字情報のないPDFです（スキャン画像の可能性）。テキスト入りのPDFかWord／Excel版をご用意ください。');
+   if(p.vertical>p.total*.4)alerts.push('縦書きのPDFのため、行の並びが崩れている可能性があります。取り込み後に要確認の行を見直してください。');
+   return showFlowText(p.text,name,alerts)}
+  if(ext==='doc'||ext==='xls')throw new Error('古い形式（.doc／.xls）は読めません。Word／Excelで .docx／.xlsx に保存し直してから読み込んでください。');
+  throw new Error('この形式には対応していません（.docx／.xlsx／.csv／.pdf／.txt）');
+ }catch(e){console.error(e);$('iResult').innerHTML=`<div class="alert">読み込めませんでした：${esc(e.message)}</div>`}
+}
+function summary(ents){const c={line:0,note:0,section:0,rv:0,ex:0};for(const e of ents){c[e.type]++;if(e.rv)c.rv++;if(e.ex)c.ex++}return c}
+function showFlowText(text,src,alerts){
+ const lines=text.replace(/\r\n?/g,'\n').split('\n');
+ const shapes=new Map();
+ for(const l of lines){const c=idCand(l);if(!c)continue;const sh=shapeOf(c);const o=shapes.get(sh)||{n:0,ex:c};o.n++;shapes.set(sh,o)}
+ const mem=idMemory();
+ const list=[...shapes.entries()].sort((a,b)=>b[1].n-a[1].n).map(([sh,o])=>({sh,n:o.n,ex:o.ex,mem:mem.includes(sh)}));
+ const chosen=new Set(list.filter(x=>x.mem).map(x=>x.sh));
+ if(!chosen.size&&list.length&&list[0].n>=2)chosen.add(list[0].sh);
+ idState={text,src,alerts,list,chosen};rerunFlow();
+}
+let idState=null;
+function rerunFlow(){
+ const st=idState;const opt=impOpt();opt.ids=[...st.chosen];
+ const memo=$('idMem')?$('idMem').checked:true;
+ showFlow(parseFlow(st.text,opt),st.src,st.alerts.slice(),idPanel(st,memo));
+}
+function idPanel(st,memo){
+ const rows=st.list.map(x=>`<label class="idrow"><input type="checkbox" data-sh="${esc(x.sh)}" ${st.chosen.has(x.sh)?'checked':''}> <b>${esc(shapeLabel(x.sh))}</b> <span class="hint">例：${esc(x.ex)}・${x.n}件</span>${x.mem?'<span class="chip">記憶済みの形式</span>':''}</label>`).join('');
+ return `<div class="idbox"><b>ファイルIDの形式を確認してください</b>
+  <p class="hint">チェックした形式の行を「ファイルID」として、直前のセリフのメモ欄に入れます。外した形式は通常の行として扱います。</p>
+  ${rows||'<p class="hint">ファイルIDらしき行は見つかりませんでした。</p>'}
+  <div class="idadd"><input type="text" id="idEx" placeholder="IDの例を入力（例：1013401n001）"><button class="btn sm" id="idAddB">この形式を追加</button>
+  <label class="stat"><input type="checkbox" id="idMem" ${memo?'checked':''}> チェックした形式を次回のために記憶する</label></div></div>`;
+}
+function bindIdPanel(){
+ const box=document.querySelector('.idbox');if(!box)return;
+ box.querySelectorAll('input[data-sh]').forEach(c=>c.onchange=()=>{c.checked?idState.chosen.add(c.dataset.sh):idState.chosen.delete(c.dataset.sh);rerunFlow()});
+ $('idAddB').onclick=()=>{const v=idCand('('+$('idEx').value.trim()+')');if(!v)return toast('英数字のIDを入力してください');const sh=shapeOf(v);
+  if(!idState.list.some(x=>x.sh===sh))idState.list.push({sh,n:0,ex:v,mem:idMemory().includes(sh)});idState.chosen.add(sh);rerunFlow()};
+}
+function showFlow(flow,src,alerts,idHtml=''){
+ const c=summary(flow.entries);const names=[...new Set(flow.entries.filter(e=>e.type==='line'&&e.name).map(e=>e.name))];
+ if(!flow.entries.length)alerts.push('台本として読み取れる行が見つかりませんでした。');
+ $('iResult').innerHTML=`${alerts.map(a=>`<div class="alert">${esc(a)}</div>`).join('')}
+ <div class="report"><div><b>${c.line}</b>セリフ</div><div><b>${c.note}</b>ト書き</div><div><b>${c.section}</b>部・章・話</div><div><b>${names.length}</b>キャラ</div><div><b>${c.rv}</b>要確認</div></div>
+ ${flow.title?`<p>タイトル候補：<b>${esc(flow.title)}</b> <label class="stat"><input type="checkbox" id="iTitle" checked> タイトル欄に入れる</label></p>`:''}
+ <p class="hint">キャラ：${names.map(esc).join('、')||'なし'}</p>
+ ${idHtml}
+ ${flow.skipped.length?`<details><summary>読み込まなかった行 ${flow.skipped.length}件（区切り線・定規など）</summary><div class="skipped">${flow.skipped.map(([l,r])=>`<div><span>${esc(l)}</span><span class="hint">${esc(r)}</span></div>`).join('')}</div></details>`:''}
+ <p class="hint">「／／」で始まる行はト書きとして取り込みます（区切り線・定規の行のみ除外）。取り込み後、黄色背景の「要確認」行が自動判定に自信のない箇所です。種別・キャラ・本文を確認して直してください。</p>`;
+ pending={entries:flow.entries,title:flow.title,titleLine:flow.titleLine,src};$('bIGo').disabled=!flow.entries.length;bindIdPanel();
+}
+function showTable(rows,src,alerts,sheet){
+ rows=rows.map(r=>Array.from(r||[],v=>v==null?'':String(v)));
+ const det=detectTable(rows);const n=Math.max(...rows.map(r=>r.length));
+ const hdr=det.hdr;const sampleRows=rows.slice(hdr+1).filter(r=>r.some(v=>v.trim())).slice(0,3);
+ const draw=()=>{
+  const roles=pending.roles;
+  const cols=[...Array(n).keys()].filter(i=>rows.some(r=>String(r[i]||'').trim()));
+  $('iResult').innerHTML=`${alerts.map(a=>`<div class="alert">${esc(a)}</div>`).join('')}
+  <p><b>列の割り当て</b>（自動判定。違っていたら選び直してください）</p>
+  <div class="scroll"><table class="maptbl"><tr>${cols.map(i=>`<th>${esc(hdr>=0?rows[hdr][i]||`列${i+1}`:`列${i+1}`)}<br><select data-col="${i}">${ROLE.map(([v,l])=>`<option value="${v}"${roles[i]===v?' selected':''}>${l}</option>`).join('')}</select></th>`).join('')}</tr>
+  ${sampleRows.map(r=>`<tr>${cols.map(i=>`<td title="${esc(r[i])}">${esc(String(r[i]||'').slice(0,40))}</td>`).join('')}</tr>`).join('')}</table></div>
+  ${roles.includes('char')?'':`<p>キャラクター列がありません。全セリフのキャラ名：<input type="text" id="iDefName" value="${esc(pending.def)}"></p>`}
+  <div id="iSum"></div>
+  <p class="hint">「出力可否」が×の行は「除外」として取り込みます（書き出しには出ません）。セリフ内の「※」で始まる注記はト書きとして分けます。</p>`;
+  $('iResult').querySelectorAll('select[data-col]').forEach(s=>s.onchange=()=>{pending.roles[+s.dataset.col]=s.value;draw()});
+  const dn=$('iDefName');if(dn)dn.oninput=()=>{pending.def=dn.value;upd()};
+  upd();
+ };
+ const upd=()=>{const ents=tableToEntries(rows,hdr,pending.roles,pending.roles.includes('char')?'':pending.def);pending.entries=ents;const c=summary(ents);
+  $('iSum').innerHTML=`<div class="report"><div><b>${c.line}</b>セリフ</div><div><b>${c.note}</b>ト書き</div><div><b>${c.ex}</b>除外（×）</div><div><b>${new Set(ents.filter(e=>e.name).map(e=>e.name)).size}</b>キャラ</div></div>`;
+  $('bIGo').disabled=!ents.length||!pending.roles.includes('text')};
+ if(!det.roles.includes('text'))alerts.push('セリフの列を自動で見つけられませんでした。列の割り当てで「セリフ／本文」を選んでください。');
+ pending={roles:det.roles.concat(Array(Math.max(0,n-det.roles.length)).fill('')),def:'キャラA',src,entries:[]};
+ draw();
+}
+$('bIGo').onclick=()=>{
+ if(!pending||!pending.entries.length)return;snap();
+ const mode=document.querySelector('input[name=imode]:checked').value;const auto=$('iAuto').checked;
+ if(mode==='replace'){S0.entries=[];S0.chars=[];S0.meta.title=S0.sample?'':S0.meta.title;if(S0.sample)S0.meta={...blank().meta}}
+ S0.sample=false;
+ for(const e of pending.entries){if(e.type==='line'){e.char=e.name?charByName(e.name,auto).id:'';delete e.name}else{e.char=e.char||''}
+  e.text=e.text||'';e.dir=e.dir||'';e.memo=e.memo||'';e.ex=!!e.ex;e.rv=!!e.rv;S0.entries.push(e)}
+ const t=$('iTitle');if(pending.title&&t&&t.checked)S0.meta.title=pending.title;
+ else if(pending.title){S0.entries.splice(S0.entries.length-pending.entries.length,0,{id:uid(),type:'note',char:'',dir:'',text:pending.titleLine||pending.title,memo:'',ex:false,rv:false})}
+ if(idState&&$('idMem')&&$('idMem').checked&&pending.src===idState.src)for(const sh of idState.chosen)idRemember(sh);
+ // 最初の区切りの値を右帯の初期値に
+ save();setBase();closeImport();sel.clear();filt={q:'',ch:'',rv:false};$('qFind').value='';$('qReview').checked=false;renderAll();
+ toast(`${pending.entries.length}行を取り込みました`);
+};
+
+/* ============ プロジェクト保存・開く ============ */
+$('bProjSave').onclick=()=>saveFile(baseName()+'_台本データ.json',new Blob([JSON.stringify({app:'al-script-maker',v:1,data:S0},null,1)],{type:'application/json'}));
+$('bProjOpen').onclick=()=>$('fProj').click();
+$('fProj').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;
+ try{const o=JSON.parse(await f.text());const d=o.data||o;if(!d.entries)throw new Error('台本データではありません');snap();S0=migrate(Object.assign(blank(),JSON.parse(JSON.stringify(d))));sel.clear();save();setBase();renderAll();toast('開きました：'+f.name)}
+ catch(e){toast('開けませんでした：'+e.message,4000)}};
+let newArm=0;
+$('bNew').onclick=()=>{if(Date.now()-newArm>3000){newArm=Date.now();return toast('もう一度押すと白紙の台本になります（↶で復帰可）',3000)}
+ snap();S0=blank();sel.clear();save();setBase();renderAll();toast('新しい台本を作成しました')};
+$('bExport').onclick=ev=>{closeMenu();const m=document.createElement('div');m.className='menu';
+ m.innerHTML='<button class="xl" data-x="xlsx">Excelで書き出し<small>.xlsx・修正用</small></button><button class="pdf" data-x="pdf">PDFで書き出し<small>.pdf・配布／印刷用</small></button>';
+ m.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;closeMenu();b.dataset.x==='xlsx'?exportXlsx():exportPdf()};place(m,ev.currentTarget)};
+$('bUndo').onclick=undo;$('bRedo').onclick=redo;
+let resetArm=0;
+$('bReset').onclick=()=>{const b=getBase();if(!b)return toast('戻す状態がありません');
+ if(Date.now()-resetArm>3000){resetArm=Date.now();return toast('もう一度押すと、シナリオを読み込んだ直後の状態に戻します（↶で取り消し可）',3500)}
+ snap();S0=migrate(Object.assign(blank(),b));sel.clear();save();renderAll();toast('読み込み直後の状態に戻しました')};
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('textarea,input')){e.preventDefault();e.shiftKey?redo():undo()}
+ if(e.key==='Escape'){closeMenu();closeImport()}});
+
+/* タブ */
+function tab(p){$('tabEdit').setAttribute('aria-selected',!p);$('tabPrev').setAttribute('aria-selected',p);$('viewEdit').hidden=p;$('viewPrev').hidden=!p;if(p)renderPreview();location.hash=p?'preview':'edit'}
+$('tabEdit').onclick=()=>tab(false);$('tabPrev').onclick=()=>tab(true);
+let rz;addEventListener('resize',()=>{if($('viewPrev').hidden)return;clearTimeout(rz);rz=setTimeout(renderPreview,250)});
+
+S0=load();if(!getBase())setBase();renderAll();if(location.hash==='#preview')tab(true);
+window.__app={get state(){return S0},parseFlow,paginate,exportXlsx,exportPdf,handleFile,readDocx,readXlsx,detectTable,tableToEntries};
+}
+</script>
+</body>
+</html>
